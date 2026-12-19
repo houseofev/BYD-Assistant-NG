@@ -10,6 +10,7 @@ import com.bydassistantng.audio.AudioRecorder
 import com.bydassistantng.audio.LiveBroadcast
 import com.bydassistantng.audio.TextToSpeechEngine
 import com.bydassistantng.data.CoreFeatures
+import com.bydassistantng.data.LiveService
 import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.gemini.ConversationController
 import com.bydassistantng.gemini.LiveConversationController
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -53,7 +55,7 @@ class HomeViewModel @Inject constructor(
     private val conversationController: ConversationController,
     private val liveConversationController: LiveConversationController,
     private val ttsEngine: TextToSpeechEngine,
-    preferencesRepository: PreferencesRepository,
+    private val preferencesRepository: PreferencesRepository,
     private val updateManager: UpdateManager,
     private val liveBroadcast: LiveBroadcast,
     @ApplicationContext private val context: Context,
@@ -92,6 +94,14 @@ class HomeViewModel @Inject constructor(
             val liveStarted = liveConversationController.start { status -> handleLiveStatus(status) }
             if (liveStarted) {
                 _uiState.value = HomeUiState.Listening
+                return@launch
+            }
+
+            // The older pipeline is Gemini's own: with OpenRouter chosen there is nothing to fall back on, so say what went wrong.
+            if (preferencesRepository.liveService.first() == LiveService.OPENROUTER) {
+                _uiState.value = HomeUiState.Error(
+                    liveConversationController.lastStartMessage.ifBlank { AppLanguage.string(context, R.string.fail_generic) },
+                )
                 return@launch
             }
 

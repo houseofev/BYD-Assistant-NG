@@ -3,6 +3,7 @@ package com.bydassistantng.gemini
 import android.content.Context
 import androidx.annotation.StringRes
 import com.bydassistantng.R
+import com.bydassistantng.data.LiveService
 import com.bydassistantng.util.AppLanguage
 import java.io.EOFException
 import java.net.ConnectException
@@ -12,8 +13,11 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
-/** Why a connection to Gemini failed, in the terms that decide what the user is told. */
-enum class FailureKind { NO_NETWORK, API_KEY_REJECTED, BUSY, SERVER_REJECTED, OTHER }
+/**
+ * Why a connection to the service failed, in the terms that decide what the user is told. [NO_CREDIT] and [NO_LIVE_ACCESS]
+ * are OpenRouter's: a key that is good but has too little credit for a session, or may not use its live voice.
+ */
+enum class FailureKind { NO_NETWORK, API_KEY_REJECTED, BUSY, SERVER_REJECTED, OTHER, NO_CREDIT, NO_LIVE_ACCESS }
 
 object ConnectionFailures {
     private val DROPPED = Regex("(?i)(connection (abort|reset|refused|closed)|software caused|network is unreachable|broken pipe|unable to resolve host|no address associated)")
@@ -50,11 +54,14 @@ object ConnectionFailures {
 
 /** The text shown for a failure, as string resources (so it follows the app language). */
 object UserMessages {
+    /** The message for [kind]; where it names the service, the one the conversation was using. */
     @StringRes
-    fun forFailure(kind: FailureKind): Int = when (kind) {
+    fun forFailure(kind: FailureKind, service: LiveService = LiveService.GEMINI): Int = when (kind) {
         FailureKind.NO_NETWORK -> R.string.fail_no_network
-        FailureKind.API_KEY_REJECTED -> R.string.fail_api_key
-        FailureKind.BUSY -> R.string.fail_busy
+        FailureKind.API_KEY_REJECTED -> if (service == LiveService.OPENROUTER) R.string.fail_api_key_openrouter else R.string.fail_api_key
+        FailureKind.BUSY -> if (service == LiveService.OPENROUTER) R.string.fail_busy_openrouter else R.string.fail_busy
+        FailureKind.NO_CREDIT -> R.string.fail_no_credit
+        FailureKind.NO_LIVE_ACCESS -> R.string.fail_no_live_access
         FailureKind.SERVER_REJECTED, FailureKind.OTHER -> R.string.fail_generic
     }
 
@@ -62,6 +69,11 @@ object UserMessages {
     @StringRes val NO_API_KEY: Int = R.string.fail_no_key
     @StringRes val CONNECTION_LOST: Int = R.string.fail_lost
 
+    /** What to say when [service] has no key saved. */
+    @StringRes
+    fun noApiKey(service: LiveService): Int = if (service == LiveService.OPENROUTER) R.string.fail_no_key_openrouter else NO_API_KEY
+
     /** [kind]'s message in the app language right now. */
-    fun text(context: Context, kind: FailureKind): String = AppLanguage.string(context, forFailure(kind))
+    fun text(context: Context, kind: FailureKind, service: LiveService = LiveService.GEMINI): String =
+        AppLanguage.string(context, forFailure(kind, service))
 }

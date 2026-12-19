@@ -518,4 +518,34 @@
     <string name="setup_again_intro">Всё, что вы не измените, останется как есть.</string>
     <string name="setup_again_key_kept">Ключ уже сохранён. Оставьте поле пустым, чтобы сохранить его.</string>
     <string name="setup_again_done">Готово</string>
+
+    <!-- OpenRouter as a second service for the live conversation -->
+    <string name="live_service_title">Сервис</string>
+    <string name="live_service_desc">Через какой сервис идёт разговор. У каждого свой ключ. Вступает в силу со следующего разговора.</string>
+    <string name="live_service_gemini_desc">Напрямую в Google, с ключом API Gemini.</string>
+    <string name="live_service_openrouter_desc">Через openrouter.ai, с ключом OpenRouter и выбором голосовых моделей реального времени. Этот режим у OpenRouter в альфа-версии: он может измениться или перестать работать без предупреждения.</string>
+    <string name="api_key_title_openrouter">Ключ API OpenRouter</string>
+    <string name="api_key_none_openrouter">Ключ не сохранён — ассистент пока не может говорить через OpenRouter.</string>
+    <string name="api_key_get_text_openrouter">Чтобы создать ключ OpenRouter, %1$s.</string>
+    <string name="api_key_open_failed_openrouter">Не удалось открыть браузер. На другом устройстве перейдите на openrouter.ai/keys.</string>
+    <string name="live_model_title">Модель реального времени</string>
+    <string name="live_model_desc">Модель, которая слушает и отвечает через OpenRouter. Вступает в силу со следующего разговора.</string>
+    <string name="live_model_list_note">Показаны только голосовые модели реального времени, которые могут управлять автомобилем.</string>
+    <string name="live_model_loading">Загрузка моделей…</string>
+    <string name="live_model_need_key">Сначала добавьте ключ OpenRouter.</string>
+    <string name="live_model_none">Для этого ключа OpenRouter не предлагает ни одной модели, с которой может работать ассистент.</string>
+    <string name="live_model_failed">Не удалось загрузить модели — повторите попытку.</string>
+    <string name="live_model_retry">Повторить</string>
+    <string name="voice_note_openrouter">Это голоса Gemini. Через OpenRouter их используют только модели Google; любая другая модель говорит своим голосом.</string>
+    <string name="web_search_note_openrouter">Недоступно через OpenRouter. Для поиска в интернете нужен сервис Google Gemini.</string>
+    <string name="fail_api_key_openrouter">OpenRouter отклонил запрос — проверьте ключ API в настройках</string>
+    <string name="fail_busy_openrouter">OpenRouter занят или достиг лимита — повторите через минуту</string>
+    <string name="fail_no_key_openrouter">Добавьте ключ API OpenRouter в настройках BYD Assistant NG</string>
+    <string name="fail_no_credit">На этом ключе OpenRouter не хватает средств для разговора</string>
+    <string name="fail_no_live_access">У этого ключа OpenRouter нет доступа к голосовому режиму реального времени</string>
+    <string name="status_no_key_openrouter">Ключа OpenRouter пока нет</string>
+    <string name="setup_name_key_openrouter">Ключ OpenRouter</string>
+    <string name="setup_key_body_openrouter">OpenRouter передаёт разговор голосовой модели реального времени, которую можно выбрать в настройках. Вставьте ключ с openrouter.ai.</string>
+    <string name="onb_api_note_openrouter">С openrouter.ai. Хранится на устройстве в зашифрованном виде и отправляется только в OpenRouter.</string>
+    <string name="onb_enter_key_openrouter">Введите ключ API OpenRouter.</string>
 </resources>

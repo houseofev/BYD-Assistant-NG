@@ -18,8 +18,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 
 /**
- * Stores the Gemini API key encrypted with an AndroidKeyStore-backed AES key, the value in plain
- * DataStore. `androidx.security.crypto`'s `EncryptedSharedPreferences` (what the old app used) is
+ * Stores the API keys (Gemini's, and OpenRouter's for someone who uses that service: one for each
+ * [LiveService]) encrypted with an AndroidKeyStore-backed AES key, the values in plain DataStore. `androidx.security.crypto`'s `EncryptedSharedPreferences` (what the old app used) is
  * now deprecated by Google itself — this is the same "DataStore + Keystore-backed crypto" shape
  * its own migration guidance recommends, without pulling in a new crypto library (Tink) for one
  * secret string: just the standard `java.security.KeyStore`/`javax.crypto.Cipher` JCA APIs.
@@ -28,10 +28,14 @@ import android.security.keystore.KeyProperties
 class SecureCredentials @Inject constructor(@ApplicationContext context: Context) {
     private val dataStore = context.dataStore
 
-    private object Keys {
-        val API_KEY_CIPHERTEXT = stringPreferencesKey("gemini_api_key_ciphertext")
-        val API_KEY_IV = stringPreferencesKey("gemini_api_key_iv")
+    /** Where one service's key is kept. The Gemini names are the ones the app has always used, so a saved key stays readable. */
+    private class Slot(name: String) {
+        val ciphertext = stringPreferencesKey("${name}_api_key_ciphertext")
+        val iv = stringPreferencesKey("${name}_api_key_iv")
     }
+
+    private val slots = mapOf(LiveService.GEMINI to Slot("gemini"), LiveService.OPENROUTER to Slot("openrouter"))
+    private fun slot(service: LiveService) = slots.getValue(service)
 
     private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
 
@@ -50,10 +54,10 @@ class SecureCredentials @Inject constructor(@ApplicationContext context: Context
 
     /** @return null if no key is stored, or if decryption fails (e.g. the Keystore key was wiped
      * by a factory reset/OEM quirk) — callers treat this the same as "not configured yet". */
-    suspend fun getApiKey(): String? {
+    suspend fun getApiKey(service: LiveService = LiveService.GEMINI): String? {
         val prefs = dataStore.data.first()
-        val ciphertextB64 = prefs[Keys.API_KEY_CIPHERTEXT] ?: return null
-        val ivB64 = prefs[Keys.API_KEY_IV] ?: return null
+        val ciphertextB64 = prefs[slot(service).ciphertext] ?: return null
+        val ivB64 = prefs[slot(service).iv] ?: return null
         return try {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, getOrCreateSecretKey(), GCMParameterSpec(128, Base64.decode(ivB64, Base64.NO_WRAP)))
@@ -66,14 +70,14 @@ class SecureCredentials @Inject constructor(@ApplicationContext context: Context
 
     /** @return false on any encryption/storage failure — the caller must tell the user rather
      * than assuming the key was actually saved. */
-    suspend fun setApiKey(key: String): Boolean = try {
+    suspend fun setApiKey(key: String, service: LiveService = LiveService.GEMINI): Boolean = try {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
         val ciphertext = cipher.doFinal(key.toByteArray(Charsets.UTF_8))
         val iv = cipher.iv
         dataStore.edit {
-            it[Keys.API_KEY_CIPHERTEXT] = Base64.encodeToString(ciphertext, Base64.NO_WRAP)
-            it[Keys.API_KEY_IV] = Base64.encodeToString(iv, Base64.NO_WRAP)
+            it[slot(service).ciphertext] = Base64.encodeToString(ciphertext, Base64.NO_WRAP)
+            it[slot(service).iv] = Base64.encodeToString(iv, Base64.NO_WRAP)
         }
         true
     } catch (e: Exception) {
@@ -81,12 +85,12 @@ class SecureCredentials @Inject constructor(@ApplicationContext context: Context
         false
     }
 
-    suspend fun hasApiKey(): Boolean = !getApiKey().isNullOrBlank()
+    suspend fun hasApiKey(service: LiveService = LiveService.GEMINI): Boolean = !getApiKey(service).isNullOrBlank()
 
-    suspend fun clearApiKey() {
+    suspend fun clearApiKey(service: LiveService = LiveService.GEMINI) {
         dataStore.edit {
-            it.remove(Keys.API_KEY_CIPHERTEXT)
-            it.remove(Keys.API_KEY_IV)
+            it.remove(slot(service).ciphertext)
+            it.remove(slot(service).iv)
         }
     }
 

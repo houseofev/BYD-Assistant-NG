@@ -10,6 +10,8 @@ A short tour for contributors. For the vehicle side, see [byd-internals](byd-int
 | `service/StatusBanner` | A non-touchable overlay pill, built from plain views (Compose would need its own lifecycle inside a service) |
 | `gemini/LiveConversationController` | The conversation state machine over the Gemini Live WebSocket |
 | `gemini/GeminiLiveClient` | The wire protocol only: setup, audio frames, tool calls, events |
+| `gemini/LiveClient` | What the conversation needs of a live session, whichever service is behind it, and `LiveClientSwitch`, which hands it the client of the service the user chose |
+| `gemini/OpenRouterLiveClient` | The same session over OpenRouter's realtime API: the socket (`OpenRouterLiveClient`), the messages and one session's events (`OpenRouterRealtime`, `OpenRouterSession`), and the list of live models with the rule for which of them the app can use (`OpenRouterModels`) |
 | `gemini/ConversationShared` | The system prompt, the tool list, and the dispatcher that routes a function call |
 | `audio/` | Microphone and speaker I/O, end-of-speech detection, talk-over detection, and the headrest route (the headrest sound put on Interactive for a conversation), the exterior speaker (its switch helper, the navi-stream track and the synthesised sound effects), plus the voice channel (replies on the car's voice stream, the music dip, and the cabin-noise monitor that sets the reply's volume) |
 | `vehicle/` | The command registry, the safety gate, the helper process, the read-only queries such as tyre pressure, and drive-mode switching (see byd-internals) |
@@ -34,6 +36,40 @@ The conversation runs a gate on the microphone with three positions:
 
 When the model calls a function the turn completes **twice**: once when it hands over the call and again after
 it has spoken the result. Only the second is the end of the exchange.
+
+## Two services
+
+The conversation is held with Google's own Live API unless the user chose OpenRouter (*Settings → Assistant → Service*, or the
+setup's key step; `LiveService`). Each service has a key of its own (`SecureCredentials` keeps one for each), and nothing else
+of the conversation changes: `LiveConversationController` talks to a `LiveClient` and gets the same `LiveEvent`s either way.
+
+OpenRouter's realtime API (`wss://openrouter.ai/api/alpha/realtime?model=…`, in alpha) speaks the OpenAI Realtime events, which
+it relays to OpenAI and translates for the other providers, Gemini Live among them. What differs from Google's API, and where it
+is dealt with:
+
+- **The model is chosen from a list.** `GET /api/alpha/realtime/models` lists every realtime model the key may use, which is
+  more than the app can talk to (speech-to-text and text-to-speech models, models with a protocol of their own). A model is
+  offered only if the list itself says it speaks these events, listens, answers aloud and takes `tools` (`OpenRouterModels.usable`):
+  without function calls the assistant could talk but not operate the car. No table of model names is kept in the app.
+- **Audio goes up at 24 kHz.** The microphone records at 16 kHz, which Google takes; some of OpenRouter's models take only
+  24 kHz, so every chunk is brought to 24 kHz on the way out (`Pcm16kTo24k`). Replies come at 24 kHz from both.
+- **A function call is handed over when its response has completed**, all the calls of one response together, and dropped if
+  the response was cancelled because the user talked over it (`OpenRouterSession`). GPT-Realtime speaks a sentence and calls in
+  the same response; Gemini only calls. After the results Google's models answer by themselves; every other model is asked to
+  with `response.create`, once.
+- **Settings are refused as a whole.** A model that does not have one of them refuses the lot, and says which. The user's
+  transcript and the voice are the two the app can do without: the one named is dropped and the settings are sent again.
+- **What OpenRouter does not have:** web search (a tool Google runs itself; the assistant is told it is not on offer rather
+  than that it is switched off), Gemini's voices on any model but Google's, and the older text pipeline to fall back on
+  (a failed start is said as it is). Most models do not send back what the user said, so the short-term memory then holds
+  what was done and what the assistant answered, without the user's words.
+- **A session takes longer to open** (OpenRouter checks the key, holds some credit, then reaches the model's own server): the
+  setup may take 10 s there against 4 s for Google. A key with no credit, or one that may not use live voice, gets a message of
+  its own (`FailureKind.NO_CREDIT`, `NO_LIVE_ACCESS`).
+
+The events in `OpenRouterRealtimeTest` are what real sessions sent; `OpenRouterLiveClientTest` runs the socket code against a
+server on the build machine; `OpenRouterLiveSmokeTest` holds a real conversation through OpenRouter and is skipped unless
+`OPENROUTER_API_KEY` is set (it spends a cent or two of the key's credit).
 
 ## Talking over the assistant
 

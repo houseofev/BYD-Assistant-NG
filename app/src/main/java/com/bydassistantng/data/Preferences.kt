@@ -105,6 +105,31 @@ class PreferencesRepository @Inject constructor(@ApplicationContext context: Con
         val MUSIC_HINT_ENABLED = booleanPreferencesKey("music_hint_enabled")
         val NAVIGATION_APP = stringPreferencesKey("navigation_app")
         val FAVORITE_PLACES = stringPreferencesKey("favorite_places")
+        val LIVE_SERVICE = stringPreferencesKey("live_service")
+        val OPENROUTER_MODEL = stringPreferencesKey("openrouter_model")
+        val OPENROUTER_MODEL_NAME = stringPreferencesKey("openrouter_model_name")
+    }
+
+    /** Which service carries the conversation. Google's own, unless the user chose OpenRouter. */
+    val liveService: Flow<LiveService> = dataStore.data.map { prefs ->
+        LiveService.entries.find { it.name == prefs[Keys.LIVE_SERVICE] } ?: LiveService.GEMINI
+    }
+    suspend fun setLiveService(service: LiveService) {
+        dataStore.edit { it[Keys.LIVE_SERVICE] = service.name }
+    }
+
+    /** The id of the live model used through OpenRouter (as its list of live models gives it). */
+    val openRouterModel: Flow<String> = dataStore.data.map { prefs ->
+        prefs[Keys.OPENROUTER_MODEL]?.takeIf { it.isNotBlank() } ?: OpenRouterDefaults.MODEL_ID
+    }
+
+    /** That model's name as OpenRouter writes it, for the screens; empty until one was chosen from the list. */
+    val openRouterModelName: Flow<String> = dataStore.data.map { it[Keys.OPENROUTER_MODEL_NAME] ?: "" }
+    suspend fun setOpenRouterModel(id: String, name: String) {
+        dataStore.edit {
+            it[Keys.OPENROUTER_MODEL] = id
+            it[Keys.OPENROUTER_MODEL_NAME] = name
+        }
     }
 
     val assistantLanguage: Flow<AssistantLanguage> = dataStore.data.map { prefs ->

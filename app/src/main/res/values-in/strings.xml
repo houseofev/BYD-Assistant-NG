@@ -522,4 +522,34 @@
     <string name="setup_again_intro">Yang Anda biarkan tidak akan berubah.</string>
     <string name="setup_again_key_kept">Sudah ada kunci tersimpan. Biarkan kosong untuk mempertahankannya.</string>
     <string name="setup_again_done">Selesai</string>
+
+    <!-- OpenRouter as a second service for the live conversation -->
+    <string name="live_service_title">Layanan</string>
+    <string name="live_service_desc">Layanan yang membawa percakapan. Masing-masing memiliki kuncinya sendiri. Berlaku pada percakapan berikutnya.</string>
+    <string name="live_service_gemini_desc">Langsung ke Google, dengan kunci API Gemini.</string>
+    <string name="live_service_openrouter_desc">Melalui openrouter.ai, dengan kunci OpenRouter dan pilihan model suara langsung. Suara langsungnya masih tahap alfa: dapat berubah atau berhenti berfungsi tanpa pemberitahuan.</string>
+    <string name="api_key_title_openrouter">Kunci API OpenRouter</string>
+    <string name="api_key_none_openrouter">Belum ada kunci tersimpan — asisten belum bisa berbicara melalui OpenRouter.</string>
+    <string name="api_key_get_text_openrouter">Untuk membuat kunci OpenRouter Anda, %1$s.</string>
+    <string name="api_key_open_failed_openrouter">Tidak dapat membuka browser di sini. Di perangkat lain, buka openrouter.ai/keys.</string>
+    <string name="live_model_title">Model langsung</string>
+    <string name="live_model_desc">Model yang mendengarkan dan menjawab melalui OpenRouter. Berlaku pada percakapan berikutnya.</string>
+    <string name="live_model_list_note">Hanya model suara langsung yang dapat mengoperasikan mobil yang ditampilkan.</string>
+    <string name="live_model_loading">Memuat model langsung…</string>
+    <string name="live_model_need_key">Tambahkan kunci OpenRouter Anda terlebih dahulu.</string>
+    <string name="live_model_none">OpenRouter tidak menampilkan model langsung untuk kunci ini yang dapat digunakan asisten.</string>
+    <string name="live_model_failed">Tidak dapat memuat model — coba lagi.</string>
+    <string name="live_model_retry">Coba lagi</string>
+    <string name="voice_note_openrouter">Ini adalah suara Gemini. Melalui OpenRouter hanya model Google yang memakainya; model lain memakai suaranya sendiri.</string>
+    <string name="web_search_note_openrouter">Tidak tersedia melalui OpenRouter. Pencarian web memerlukan layanan Google Gemini.</string>
+    <string name="fail_api_key_openrouter">OpenRouter menolak permintaan — periksa kunci API di Pengaturan</string>
+    <string name="fail_busy_openrouter">OpenRouter sedang sibuk atau melebihi batas — coba lagi sebentar lagi</string>
+    <string name="fail_no_key_openrouter">Tambahkan kunci API OpenRouter Anda di pengaturan BYD Assistant NG</string>
+    <string name="fail_no_credit">OpenRouter memerlukan lebih banyak kredit pada kunci ini untuk percakapan langsung</string>
+    <string name="fail_no_live_access">Kunci OpenRouter ini tidak memiliki akses ke suara langsung</string>
+    <string name="status_no_key_openrouter">Belum ada kunci OpenRouter</string>
+    <string name="setup_name_key_openrouter">Kunci OpenRouter</string>
+    <string name="setup_key_body_openrouter">OpenRouter meneruskan percakapan ke model suara langsung, yang dapat Anda pilih di Pengaturan. Tempelkan kunci dari openrouter.ai.</string>
+    <string name="onb_api_note_openrouter">Dari openrouter.ai. Disimpan terenkripsi di perangkat, tidak pernah dikirim ke mana pun selain ke OpenRouter.</string>
+    <string name="onb_enter_key_openrouter">Masukkan kunci API OpenRouter.</string>
 </resources>

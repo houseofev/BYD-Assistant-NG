@@ -47,14 +47,15 @@ object SwitchedOffFeatures {
         exteriorSpeaker: FeatureState,
         driveModes: FeatureState,
         cluster: FeatureState,
-        webSearchOn: Boolean,
+        // Not there at all on a service that has no web search (OpenRouter): then there is nothing to switch on.
+        webSearch: FeatureState,
         longTermMemoryOn: Boolean,
     ): Map<SwitchableFeature, FeatureState> = mapOf(
         SwitchableFeature.VEHICLE_CONTROL to FeatureState(present = true, on = vehicleControlOn),
         SwitchableFeature.EXTERIOR_SPEAKER to exteriorSpeaker,
         SwitchableFeature.DRIVE_MODES to driveModes,
         SwitchableFeature.CLUSTER_SCREEN to cluster,
-        SwitchableFeature.WEB_SEARCH to FeatureState(present = true, on = webSearchOn),
+        SwitchableFeature.WEB_SEARCH to webSearch,
         SwitchableFeature.LONG_TERM_MEMORY to FeatureState(present = true, on = longTermMemoryOn),
     )
 

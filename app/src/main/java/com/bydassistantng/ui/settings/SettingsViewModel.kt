@@ -17,9 +17,16 @@ import com.bydassistantng.data.ArabicDialect
 import com.bydassistantng.data.AssistantLanguage
 import com.bydassistantng.cluster.ClusterScreenAvailability
 import com.bydassistantng.data.CoreFeatures
+import com.bydassistantng.data.LiveService
+import com.bydassistantng.data.OpenRouterDefaults
 import com.bydassistantng.data.OptInFeatures
 import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.data.SecureCredentials
+import com.bydassistantng.gemini.FailureKind
+import com.bydassistantng.gemini.LiveModel
+import com.bydassistantng.gemini.LiveModelsResult
+import com.bydassistantng.gemini.OpenRouterCatalog
+import com.bydassistantng.gemini.UserMessages
 import com.bydassistantng.greeting.GreetingCoordinator
 import com.bydassistantng.memory.AddOutcome
 import com.bydassistantng.memory.MemoryFact
@@ -58,6 +65,16 @@ import javax.inject.Inject
 
 private const val KEY_CAPTURE_TIMEOUT_MS = 60_000L
 
+/** What the list of OpenRouter's live models is doing, for the dialog that shows it. */
+sealed interface LiveModelsState {
+    data object Idle : LiveModelsState
+    data object Loading : LiveModelsState
+    data class Loaded(val models: List<LiveModel>) : LiveModelsState
+
+    /** Not loaded, and why, in the app's language. */
+    data class Failed(val message: String) : LiveModelsState
+}
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -69,6 +86,7 @@ class SettingsViewModel @Inject constructor(
     private val greeting: GreetingCoordinator,
     // The Car Link: where the car is, when the app may not ask Android itself (and vehicle control is on).
     private val carLink: ShellHelperVehicleController,
+    private val openRouterCatalog: OpenRouterCatalog,
     exteriorSpeaker: Optional<ExteriorSpeaker>,
     driveModes: Optional<DriveModeSwitch>,
 ) : ViewModel() {
@@ -457,14 +475,60 @@ class SettingsViewModel @Inject constructor(
     /** Whether this build can update itself at all (a local developer build can't). */
     val updatesSupported: Boolean get() = updateManager.isSupported
 
+    /** Which service carries the conversation; the key shown and saved here is that service's. */
+    val liveService: StateFlow<LiveService> = preferencesRepository.liveService
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveService.GEMINI)
+
+    fun setLiveService(service: LiveService) {
+        _apiKeyMessage.value = null
+        viewModelScope.launch { preferencesRepository.setLiveService(service) }
+    }
+
+    /** The live model used through OpenRouter: its id, and its name once one was chosen from the list. */
+    val openRouterModel: StateFlow<String> = preferencesRepository.openRouterModel
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OpenRouterDefaults.MODEL_ID)
+    val openRouterModelName: StateFlow<String> = preferencesRepository.openRouterModelName
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    private val _liveModels = MutableStateFlow<LiveModelsState>(LiveModelsState.Idle)
+    val liveModels: StateFlow<LiveModelsState> = _liveModels.asStateFlow()
+
+    /** Asks OpenRouter for the live models the saved key may use (the list is per key, so it needs one). */
+    fun loadLiveModels() {
+        if (_liveModels.value is LiveModelsState.Loading) return
+        _liveModels.value = LiveModelsState.Loading
+        viewModelScope.launch {
+            val key = secureCredentials.getApiKey(LiveService.OPENROUTER)
+            _liveModels.value = if (key.isNullOrBlank()) {
+                LiveModelsState.Failed(text(R.string.live_model_need_key))
+            } else {
+                when (val result = openRouterCatalog.liveModels(key)) {
+                    is LiveModelsResult.Loaded ->
+                        if (result.models.isEmpty()) LiveModelsState.Failed(text(R.string.live_model_none)) else LiveModelsState.Loaded(result.models)
+                    is LiveModelsResult.Failed -> LiveModelsState.Failed(
+                        when (result.kind) {
+                            FailureKind.SERVER_REJECTED, FailureKind.OTHER -> text(R.string.live_model_failed)
+                            else -> text(UserMessages.forFailure(result.kind, LiveService.OPENROUTER))
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun setOpenRouterModel(model: LiveModel) {
+        viewModelScope.launch { preferencesRepository.setOpenRouterModel(model.id, model.name) }
+    }
+
     init {
-        viewModelScope.launch { _hasApiKey.value = secureCredentials.hasApiKey() }
+        // The key that counts is the chosen service's: looked at again whenever the service changes.
+        viewModelScope.launch { preferencesRepository.liveService.collect { _hasApiKey.value = secureCredentials.hasApiKey(it) } }
     }
 
     /** Looks again at what is not watched and can change outside this screen (the setup run again): the app's language and the key. */
     fun refresh() {
         _appLanguage.value = AppLanguage.choice(context)
-        viewModelScope.launch { _hasApiKey.value = secureCredentials.hasApiKey() }
+        viewModelScope.launch { _hasApiKey.value = secureCredentials.hasApiKey(preferencesRepository.liveService.first()) }
     }
 
     fun setLanguage(language: AssistantLanguage) {
@@ -481,9 +545,12 @@ class SettingsViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            val saved = secureCredentials.setApiKey(key.trim())
+            val service = preferencesRepository.liveService.first()
+            val saved = secureCredentials.setApiKey(key.trim(), service)
             _apiKeyMessage.value = text(if (saved) R.string.api_saved else R.string.api_save_failed)
-            _hasApiKey.value = secureCredentials.hasApiKey()
+            _hasApiKey.value = secureCredentials.hasApiKey(service)
+            // The list of live models belongs to the key: a new key gets a new list.
+            if (service == LiveService.OPENROUTER) _liveModels.value = LiveModelsState.Idle
         }
     }
 
@@ -494,7 +561,7 @@ class SettingsViewModel @Inject constructor(
 
     fun clearApiKey() {
         viewModelScope.launch {
-            secureCredentials.clearApiKey()
+            secureCredentials.clearApiKey(preferencesRepository.liveService.first())
             _hasApiKey.value = false
             _apiKeyMessage.value = text(R.string.api_cleared)
         }

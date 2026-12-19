@@ -518,4 +518,34 @@
     <string name="setup_again_intro">ما تتركه كما هو يبقى دون تغيير.</string>
     <string name="setup_again_key_kept">يوجد مفتاح محفوظ. اترك الحقل فارغاً للإبقاء عليه.</string>
     <string name="setup_again_done">تم</string>
+
+    <!-- OpenRouter as a second service for the live conversation -->
+    <string name="live_service_title">الخدمة</string>
+    <string name="live_service_desc">الخدمة التي تُجرى المحادثة عبرها. لكل خدمة مفتاحها. يسري التغيير في المحادثة التالية.</string>
+    <string name="live_service_gemini_desc">مباشرة إلى Google، بمفتاح Gemini API.</string>
+    <string name="live_service_openrouter_desc">عبر openrouter.ai، بمفتاح OpenRouter واختيار من نماذج الصوت المباشر. الصوت المباشر لديه في مرحلة ألفا: قد يتغيّر أو يتوقف عن العمل دون إشعار.</string>
+    <string name="api_key_title_openrouter">مفتاح OpenRouter API</string>
+    <string name="api_key_none_openrouter">لا يوجد مفتاح — لا يستطيع المساعد التحدث عبر OpenRouter بعد.</string>
+    <string name="api_key_get_text_openrouter">لإنشاء مفتاح OpenRouter الخاص بك، %1$s.</string>
+    <string name="api_key_open_failed_openrouter">تعذّر فتح المتصفح هنا. من جهاز آخر، افتح openrouter.ai/keys.</string>
+    <string name="live_model_title">النموذج المباشر</string>
+    <string name="live_model_desc">النموذج الذي يستمع ويجيب عبر OpenRouter. يسري التغيير في المحادثة التالية.</string>
+    <string name="live_model_list_note">تُعرض فقط نماذج الصوت المباشر القادرة على التحكم بالسيارة.</string>
+    <string name="live_model_loading">جارٍ تحميل النماذج المباشرة…</string>
+    <string name="live_model_need_key">أضف مفتاح OpenRouter أولاً.</string>
+    <string name="live_model_none">لا يعرض OpenRouter لهذا المفتاح أي نموذج مباشر يستطيع المساعد استخدامه.</string>
+    <string name="live_model_failed">تعذّر تحميل النماذج — حاول مرة أخرى.</string>
+    <string name="live_model_retry">إعادة المحاولة</string>
+    <string name="voice_note_openrouter">هذه أصوات Gemini. عبر OpenRouter تستخدمها نماذج Google فقط، وأي نموذج آخر يحتفظ بصوته.</string>
+    <string name="web_search_note_openrouter">غير متاح عبر OpenRouter. بحث الويب يحتاج إلى خدمة Google Gemini.</string>
+    <string name="fail_api_key_openrouter">رفض OpenRouter الطلب — تحقق من مفتاح API في الإعدادات</string>
+    <string name="fail_busy_openrouter">OpenRouter مشغول أو تجاوز الحد المسموح — حاول بعد قليل</string>
+    <string name="fail_no_key_openrouter">أضف مفتاح OpenRouter API في إعدادات BYD Assistant NG</string>
+    <string name="fail_no_credit">يحتاج OpenRouter إلى رصيد أكبر لهذا المفتاح لإجراء محادثة مباشرة</string>
+    <string name="fail_no_live_access">مفتاح OpenRouter هذا لا يملك صلاحية الصوت المباشر</string>
+    <string name="status_no_key_openrouter">لا يوجد مفتاح OpenRouter بعد</string>
+    <string name="setup_name_key_openrouter">مفتاح OpenRouter</string>
+    <string name="setup_key_body_openrouter">يمرّر OpenRouter المحادثة إلى نموذج صوت مباشر يمكنك اختياره في الإعدادات. الصق مفتاحاً من openrouter.ai.</string>
+    <string name="onb_api_note_openrouter">من openrouter.ai. يُخزَّن مشفّراً على الجهاز ولا يُرسل إلى أي جهة سوى OpenRouter.</string>
+    <string name="onb_enter_key_openrouter">أدخل مفتاح OpenRouter API.</string>
 </resources>

@@ -23,7 +23,10 @@ class SwitchedOffFeaturesTest {
         cluster: FeatureState = on,
         webSearchOn: Boolean = true,
         longTermMemoryOn: Boolean = true,
-    ) = SwitchedOffFeatures.states(vehicleControlOn, exteriorSpeaker, driveModes, cluster, webSearchOn, longTermMemoryOn)
+        webSearchPresent: Boolean = true,
+    ) = SwitchedOffFeatures.states(
+        vehicleControlOn, exteriorSpeaker, driveModes, cluster, FeatureState(present = webSearchPresent, on = webSearchOn), longTermMemoryOn,
+    )
 
     private fun pathOf(feature: SwitchableFeature) = "Settings > ${feature.name}"
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.bydassistantng.R
+import com.bydassistantng.data.LiveService
 import com.bydassistantng.ui.AppTopBar
 import com.bydassistantng.ui.label
 import com.bydassistantng.ui.rememberCarVoiceAssistantSetup
@@ -98,6 +99,7 @@ fun SettingsScreen(
 
     val language by viewModel.language.collectAsState()
     val hasApiKey by viewModel.hasApiKey.collectAsState()
+    val liveService by viewModel.liveService.collectAsState()
     val bargeIn by viewModel.bargeInEnabled.collectAsState()
     val memories by viewModel.memories.collectAsState()
     val voiceChannelEnabled by viewModel.voiceChannelEnabled.collectAsState()
@@ -116,7 +118,11 @@ fun SettingsScreen(
     val statusOf: @Composable (SettingsCategory) -> String = { cat ->
         when (cat) {
             SettingsCategory.ASSISTANT ->
-                if (hasApiKey) stringResource(R.string.status_assistant, language.label()) else stringResource(R.string.status_no_key)
+                when {
+                    hasApiKey -> stringResource(R.string.status_assistant, language.label())
+                    liveService == LiveService.OPENROUTER -> stringResource(R.string.status_no_key_openrouter)
+                    else -> stringResource(R.string.status_no_key)
+                }
             SettingsCategory.CONVERSATION -> stringResource(if (bargeIn) R.string.status_talk_over_on else R.string.status_talk_over_off)
             SettingsCategory.MEMORY -> stringResource(R.string.status_memories, memories.size)
             SettingsCategory.SOUND -> stringResource(if (voiceChannelEnabled) R.string.status_voice_channel_on else R.string.status_voice_channel_off)
@@ -326,7 +332,10 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
 @Composable
 private fun searchIndex(viewModel: SettingsViewModel, hasCarVoice: Boolean): List<SearchEntry> = buildList {
     fun add(category: SettingsCategory, @StringRes title: Int) = add(SearchEntry(category, title))
-    add(SettingsCategory.ASSISTANT, R.string.api_key_title)
+    val service = viewModel.liveService.collectAsState().value
+    add(SettingsCategory.ASSISTANT, R.string.live_service_title)
+    add(SettingsCategory.ASSISTANT, apiKeyTitle(service))
+    if (service == LiveService.OPENROUTER) add(SettingsCategory.ASSISTANT, R.string.live_model_title)
     add(SettingsCategory.ASSISTANT, R.string.assistant_language_title)
     add(SettingsCategory.ASSISTANT, R.string.dialect_title)
     add(SettingsCategory.ASSISTANT, R.string.voice_title)

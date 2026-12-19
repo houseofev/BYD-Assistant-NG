@@ -32,6 +32,7 @@ import com.bydassistantng.data.AssistantLanguage
 import com.bydassistantng.util.NetworkState
 import com.bydassistantng.data.AssistantVoices
 import com.bydassistantng.data.ArabicDialect
+import com.bydassistantng.data.LiveService
 import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.memory.AddOutcome
 import com.bydassistantng.memory.Exchange
@@ -85,6 +86,10 @@ enum class StartFailure { NONE, NO_API_KEY, NO_NETWORK, API_KEY_REJECTED, BUSY, 
 // default for low-latency voice agents. Verified against real sessions on the head unit.
 private const val MODEL = "gemini-3.8-live"
 private const val SETUP_TIMEOUT_MS = 4_000L
+
+// Through OpenRouter a session is another hop away: it checks the key, holds some credit and only then reaches the model's
+// own server. Measured from a desk: 1.8 to 4.7 s to connect and another quarter of a second to be set up.
+private const val OPENROUTER_SETUP_TIMEOUT_MS = 10_000L
 
 // Upper bound on how long the mic stays open for a single utterance. Without it, a server that never
 // detects an end of speech would hold the microphone indefinitely.
@@ -206,7 +211,7 @@ private const val INTERRUPTED_TURN_COMPLETE_WINDOW_MS = 1_500L
  */
 @Singleton
 class LiveConversationController @Inject constructor(
-    private val liveClient: GeminiLiveClient,
+    private val liveClient: LiveClientSwitch,
     private val recorder: LivePcmRecorder,
     private val player: LivePcmPlayer,
     private val earcons: Earcons,
@@ -242,6 +247,10 @@ class LiveConversationController @Inject constructor(
     private var webSearchForSession = false
     private var voiceForSession: String? = null
     private var searchBlockedUntilMs = 0L
+
+    // The service that carries this conversation and the model it is held with (see [LiveService]).
+    private var serviceForSession = LiveService.GEMINI
+    private var modelForSession = MODEL
 
     /** Why the last [start] returned false, and what to tell the user about it (in their language). */
     @Volatile var lastStartFailure = StartFailure.NONE
@@ -385,7 +394,11 @@ class LiveConversationController @Inject constructor(
     }
 
     init {
-        keepConnectionWarm()
+        // The connection that is kept warm is the one to the service the user chose.
+        scope.launch {
+            liveClient.use(preferencesRepository.liveService.first())
+            keepConnectionWarm()
+        }
         // A "play X" whose last step could not start anything says so with the error tone.
         PlaybackFollowUp.onNotStarted = { earcons.play(Earcon.ERROR) }
         PlaybackFollowUp.isConversationActive = { conversationActive }
@@ -424,14 +437,17 @@ class LiveConversationController @Inject constructor(
         lastStartFailure = StartFailure.NONE
         lastStartMessage = ""
         val startedAt = SystemClock.elapsedRealtime()
-        val apiKey = secureCredentials.getApiKey()
+        val service = preferencesRepository.liveService.first()
+        val apiKey = secureCredentials.getApiKey(service)
         if (apiKey.isNullOrBlank()) {
             lastStartFailure = StartFailure.NO_API_KEY
-            lastStartMessage = AppLanguage.string(context, UserMessages.NO_API_KEY)
+            lastStartMessage = AppLanguage.string(context, UserMessages.noApiKey(service))
             return false
         }
 
         loadSessionSettings(forGreeting = opening != null)
+        // A session opened ahead on the other service is closed here, and is then not the one that is used.
+        liveClient.use(serviceForSession)
         bargeInEnabled = preferencesRepository.bargeInEnabled.first()
         val sensitivity = preferencesRepository.voiceSensitivity.first()
         minUtterancePeak = VoiceSensitivity.utterancePeak(sensitivity)
@@ -480,13 +496,13 @@ class LiveConversationController @Inject constructor(
         buildSession()
         val settingsMs = SystemClock.elapsedRealtime() - startedAt
 
-        val reuse = ahead != null && liveClient.isOpen && ahead.matches(sessionInstruction, sessionTools, voiceForSession, apiKey) &&
+        val reuse = ahead != null && liveClient.isOpen && ahead.matches(sessionInstruction, sessionTools, voiceForSession, apiKey, sessionTarget()) &&
             SystemClock.elapsedRealtime() - ahead.at <= PREPARED_MAX_MS
         if (ahead != null) {
             AppLogger.log(
                 TAG,
                 if (reuse) "Using the session opened ahead (${SystemClock.elapsedRealtime() - ahead.at}ms ago)"
-                else "The session opened ahead cannot be used (${ahead.whyNot(liveClient.isOpen, sessionInstruction, sessionTools, voiceForSession, apiKey)}) — opening a new one",
+                else "The session opened ahead cannot be used (${ahead.whyNot(liveClient.isOpen, sessionInstruction, sessionTools, voiceForSession, apiKey, sessionTarget())}) — opening a new one",
             )
         }
         var opened = reuse || openSession()
@@ -554,14 +570,21 @@ class LiveConversationController @Inject constructor(
      * a session opened ahead would no longer match the one built when the greeting starts, and could not be used.
      */
     private suspend fun loadSessionSettings(forGreeting: Boolean) {
+        serviceForSession = preferencesRepository.liveService.first()
+        modelForSession = if (serviceForSession == LiveService.OPENROUTER) preferencesRepository.openRouterModel.first() else MODEL
+        if (serviceForSession == LiveService.OPENROUTER) AppLogger.log(TAG, "Service: OpenRouter, model $modelForSession")
         languageForSession = preferencesRepository.assistantLanguage.first()
         AppLogger.log(TAG, "Reply language: $languageForSession")
         vehicleControlEnabledForSession = preferencesRepository.vehicleControlEnabled.first()
         dialectForSession = preferencesRepository.arabicDialect.first()
         // Off while a recent session showed the server refusing it (see [searchBlockedUntilMs]).
         webSearchSwitchOnForSession = preferencesRepository.webSearchEnabled.first()
-        webSearchForSession = webSearchSwitchOnForSession && SystemClock.elapsedRealtime() >= searchBlockedUntilMs
+        // Google Search is a tool Google runs itself: only its own Live API has it (an OpenRouter session ends if it is asked for).
+        webSearchForSession = webSearchSwitchOnForSession && serviceForSession == LiveService.GEMINI &&
+            SystemClock.elapsedRealtime() >= searchBlockedUntilMs
+        // The voices in the settings are Gemini's: through OpenRouter only Google's models know them, and any other keeps its own.
         voiceForSession = AssistantVoices.valid(preferencesRepository.assistantVoice.first())
+            ?.takeIf { serviceForSession == LiveService.GEMINI || OpenRouterRealtime.takesGeminiVoices(modelForSession) }
         longTermForSession = preferencesRepository.longTermMemoryEnabled.first()
         shortTermForSession = preferencesRepository.shortTermMemoryEnabled.first()
         exteriorSpeakerForSession = preferencesRepository.exteriorSpeakerEnabled.first()
@@ -587,15 +610,18 @@ class LiveConversationController @Inject constructor(
         val tools: List<GeminiTool>?,
         val voice: String?,
         val apiKey: String,
+        // The service and the model it was opened on.
+        val target: String,
         val at: Long,
     ) {
-        fun matches(instruction: GeminiContent?, tools: List<GeminiTool>?, voice: String?, apiKey: String) =
-            this.instruction == instruction && this.tools == tools && this.voice == voice && this.apiKey == apiKey
+        fun matches(instruction: GeminiContent?, tools: List<GeminiTool>?, voice: String?, apiKey: String, target: String) =
+            this.instruction == instruction && this.tools == tools && this.voice == voice && this.apiKey == apiKey && this.target == target
 
         /** For the log: what stops this session being used, or null if nothing does. */
-        fun whyNot(open: Boolean, instruction: GeminiContent?, tools: List<GeminiTool>?, voice: String?, apiKey: String): String? = when {
+        fun whyNot(open: Boolean, instruction: GeminiContent?, tools: List<GeminiTool>?, voice: String?, apiKey: String, target: String): String? = when {
             !open -> "the server closed it"
             SystemClock.elapsedRealtime() - at > PREPARED_MAX_MS -> "it is too old"
+            this.target != target -> "the service or the model changed"
             this.apiKey != apiKey -> "the key changed"
             this.instruction != instruction -> "the instructions changed"
             this.tools != tools -> "the tools changed"
@@ -606,6 +632,9 @@ class LiveConversationController @Inject constructor(
 
     @Volatile private var prepared: Prepared? = null
     @Volatile private var prepareJob: Job? = null
+
+    /** The service and the model the session is for, as one word to compare. */
+    private fun sessionTarget() = "$serviceForSession/$modelForSession"
 
     /**
      * Opens the server session now, for a greeting that is about to open the conversation itself: connecting and setting
@@ -622,10 +651,11 @@ class LiveConversationController @Inject constructor(
     }
 
     private suspend fun prepareNow() {
-        val apiKey = secureCredentials.getApiKey()
+        val apiKey = secureCredentials.getApiKey(preferencesRepository.liveService.first())
         if (apiKey.isNullOrBlank()) return
         val startedAt = SystemClock.elapsedRealtime()
         loadSessionSettings(forGreeting = true)
+        liveClient.use(serviceForSession)
         sessionApiKey = apiKey
         buildSession()
         // No conversation yet: whatever the session says before one starts is for nobody.
@@ -637,7 +667,7 @@ class LiveConversationController @Inject constructor(
             liveClient.close()
             return
         }
-        prepared = Prepared(sessionInstruction, sessionTools, voiceForSession, apiKey, SystemClock.elapsedRealtime())
+        prepared = Prepared(sessionInstruction, sessionTools, voiceForSession, apiKey, sessionTarget(), SystemClock.elapsedRealtime())
         AppLogger.log(TAG, "Opened the session ahead of the greeting in ${SystemClock.elapsedRealtime() - startedAt}ms")
     }
 
@@ -746,7 +776,7 @@ class LiveConversationController @Inject constructor(
         exteriorSpeaker = FeatureState(present = player.canSpeakOutside, on = exteriorSpeakerForSession),
         driveModes = FeatureState(present = driveModeSwitch != null, on = driveModesForSession),
         cluster = FeatureState(present = clusterPresentForSession, on = clusterSwitchOnForSession),
-        webSearchOn = webSearchSwitchOnForSession,
+        webSearch = FeatureState(present = serviceForSession == LiveService.GEMINI, on = webSearchSwitchOnForSession),
         longTermMemoryOn = longTermForSession,
     )
 
@@ -817,13 +847,15 @@ class LiveConversationController @Inject constructor(
                 lastStartFailure = StartFailure.NO_NETWORK
                 lastStartMessage = UserMessages.text(context, FailureKind.NO_NETWORK)
             }
-            kind == FailureKind.API_KEY_REJECTED -> {
+            // Too little credit, or a key that may not use live voice, is the key's own trouble as much as a wrong key is:
+            // said as it is, and not answered by the older pipeline.
+            kind == FailureKind.API_KEY_REJECTED || kind == FailureKind.NO_CREDIT || kind == FailureKind.NO_LIVE_ACCESS -> {
                 lastStartFailure = StartFailure.API_KEY_REJECTED
-                lastStartMessage = UserMessages.text(context, kind)
+                lastStartMessage = UserMessages.text(context, kind!!, serviceForSession)
             }
             kind == FailureKind.BUSY -> {
                 lastStartFailure = StartFailure.BUSY
-                lastStartMessage = UserMessages.text(context, kind)
+                lastStartMessage = UserMessages.text(context, kind, serviceForSession)
             }
             else -> {
                 lastStartFailure = StartFailure.OTHER
@@ -836,7 +868,8 @@ class LiveConversationController @Inject constructor(
     /** Opens (or re-opens) the WebSocket and starts listening to its events. */
     private suspend fun openSession(): Boolean {
         val apiKey = sessionApiKey ?: return false
-        val ready = liveClient.connectAndSetup(apiKey, MODEL, sessionInstruction ?: return false, sessionTools, voiceForSession, SETUP_TIMEOUT_MS)
+        val timeoutMs = if (serviceForSession == LiveService.OPENROUTER) OPENROUTER_SETUP_TIMEOUT_MS else SETUP_TIMEOUT_MS
+        val ready = liveClient.connectAndSetup(apiKey, modelForSession, sessionInstruction ?: return false, sessionTools, voiceForSession, timeoutMs)
         if (!ready) return false
         eventJob?.cancel()
         eventJob = scope.launch {
@@ -1528,7 +1561,7 @@ class LiveConversationController @Inject constructor(
             // into a dead socket forever.
             is LiveEvent.Failed -> {
                 AppLogger.logError(TAG, "Live session failed: ${event.reason} (${event.kind})")
-                fail(UserMessages.text(context, event.kind), offline = event.kind == FailureKind.NO_NETWORK)
+                fail(UserMessages.text(context, event.kind, serviceForSession), offline = event.kind == FailureKind.NO_NETWORK)
             }
             LiveEvent.Closed -> {
                 if (conversationActive) {

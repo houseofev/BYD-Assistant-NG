@@ -60,7 +60,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.bydassistantng.R
-import com.bydassistantng.ui.AiStudioKeyLink
+import com.bydassistantng.data.LiveService
+import com.bydassistantng.ui.ApiKeyLink
 import com.bydassistantng.ui.AppAlertDialog
 import com.bydassistantng.ui.AppLanguageSelector
 import com.bydassistantng.ui.AssistantLanguageSelector
@@ -70,6 +71,7 @@ import com.bydassistantng.ui.rememberSelfStartSetup
 import com.bydassistantng.ui.rememberWheelServiceSetup
 import com.bydassistantng.ui.settings.AttentionColor
 import com.bydassistantng.ui.settings.ChipKind
+import com.bydassistantng.ui.settings.SegmentedControl
 import com.bydassistantng.ui.settings.SettingButton
 import com.bydassistantng.ui.settings.SettingRow
 import com.bydassistantng.ui.settings.SettingsSection
@@ -106,6 +108,8 @@ fun OnboardingScreen(
     val errorMessage by viewModel.errorMessage.collectAsState()
     var apiKey by remember { mutableStateOf("") }
     val hasSavedKey by viewModel.hasSavedKey.collectAsState()
+    val service by viewModel.service.collectAsState()
+    val onOpenRouter = service == LiveService.OPENROUTER
     val autoStartVisited by viewModel.autoStartVisited.collectAsState()
     LaunchedEffect(Unit) { viewModel.load() }
 
@@ -240,7 +244,7 @@ fun OnboardingScreen(
                     steps.forEachIndexed { i, s ->
                         StepItem(
                             number = i + 1,
-                            name = stringResource(s.nameRes()),
+                            name = stringResource(if (s == SetupStep.KEY && onOpenRouter) R.string.setup_name_key_openrouter else s.nameRes()),
                             state = stateOf(s),
                             current = i == current,
                             done = doneOf(s) && i != current,
@@ -316,10 +320,32 @@ fun OnboardingScreen(
                             }
                         }
                         SetupStep.KEY -> {
-                            StepHeader(current + 1, steps.size, stringResource(R.string.setup_key_title), required = true, body = stringResource(R.string.setup_key_body))
+                            StepHeader(
+                                current + 1,
+                                steps.size,
+                                stringResource(if (onOpenRouter) R.string.api_key_title_openrouter else R.string.setup_key_title),
+                                required = true,
+                                body = stringResource(if (onOpenRouter) R.string.setup_key_body_openrouter else R.string.setup_key_body),
+                            )
                             SettingsSection("") {
                                 row {
                                     Column(modifier = Modifier.padding(20.dp)) {
+                                        // Which service the key is for. A key typed for the other one is not carried over.
+                                        Text(
+                                            stringResource(R.string.live_service_title),
+                                            fontSize = 15.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(bottom = 8.dp),
+                                        )
+                                        SegmentedControl(
+                                            options = listOf(stringResource(R.string.live_service_gemini), stringResource(R.string.live_service_openrouter)),
+                                            selected = LiveService.entries.indexOf(service),
+                                            onSelect = {
+                                                apiKey = ""
+                                                viewModel.setService(LiveService.entries[it])
+                                            },
+                                            modifier = Modifier.padding(bottom = 16.dp),
+                                        )
                                         if (hasSavedKey) {
                                             Text(stringResource(R.string.setup_again_key_kept), fontSize = 16.sp, modifier = Modifier.padding(bottom = 10.dp))
                                         }
@@ -332,12 +358,12 @@ fun OnboardingScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                         Text(
-                                            stringResource(R.string.onb_api_note),
+                                            stringResource(if (onOpenRouter) R.string.onb_api_note_openrouter else R.string.onb_api_note),
                                             fontSize = 15.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.padding(top = 10.dp),
                                         )
-                                        AiStudioKeyLink(modifier = Modifier.padding(top = 12.dp))
+                                        ApiKeyLink(service, modifier = Modifier.padding(top = 12.dp))
                                         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
                                     }
                                 }
@@ -463,7 +489,7 @@ fun OnboardingScreen(
                             StepHeader(current + 1, steps.size, stringResource(R.string.setup_done_title), null, stringResource(R.string.setup_done_body))
                             SettingsSection("") {
                                 row { SummaryLine(micGranted, stringResource(R.string.setup_mic_row), stringResource(if (micGranted) R.string.chip_allowed else R.string.setup_sum_needed)) }
-                                row { SummaryLine(keyAdded, stringResource(R.string.setup_key_title), stringResource(if (keyAdded) R.string.setup_state_added else R.string.setup_sum_needed)) }
+                                row { SummaryLine(keyAdded, stringResource(if (onOpenRouter) R.string.api_key_title_openrouter else R.string.setup_key_title), stringResource(if (keyAdded) R.string.setup_state_added else R.string.setup_sum_needed)) }
                                 row { SummaryLine(wheelSetup.enabled, stringResource(R.string.wheel_title), stringResource(if (wheelSetup.enabled) R.string.setup_state_on else R.string.setup_sum_wheel_off)) }
                                 if (SetupStep.AUTOSTART in steps) {
                                     row {

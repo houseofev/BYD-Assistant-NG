@@ -16,6 +16,7 @@ import com.bydassistantng.audio.LiveBroadcast
 import com.bydassistantng.audio.VoiceSpeaker
 import com.bydassistantng.audio.TextToSpeechEngine
 import com.bydassistantng.data.CoreFeatures
+import com.bydassistantng.data.LiveService
 import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.gemini.ConversationController
 import com.bydassistantng.gemini.LiveConversationController
@@ -448,6 +449,13 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
             if (failure != StartFailure.OTHER && failure != StartFailure.NONE) {
                 AppLogger.log(TAG, "Live unavailable ($failure) — telling the user instead of falling back")
                 signalFailure(liveConversationController.lastStartMessage, offline = failure == StartFailure.NO_NETWORK)
+                return@launch
+            }
+
+            // The older mode is Gemini's own (its key, its service): with OpenRouter chosen there is nothing to fall back on.
+            if (preferencesRepository.liveService.first() == LiveService.OPENROUTER) {
+                AppLogger.log(TAG, "Live unavailable ($failure) on OpenRouter — telling the driver, as the older mode is Gemini's")
+                signalFailure(liveConversationController.lastStartMessage.ifBlank { text(R.string.fail_generic) })
                 return@launch
             }
 

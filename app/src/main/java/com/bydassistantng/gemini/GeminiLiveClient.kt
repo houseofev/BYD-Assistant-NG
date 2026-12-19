@@ -50,7 +50,7 @@ sealed interface LiveEvent {
  * orchestration ([LiveConversationController]); this class only knows the wire protocol.
  */
 @Singleton
-class GeminiLiveClient @Inject constructor() {
+class GeminiLiveClient @Inject constructor() : LiveClient {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val httpClient = OkHttpClient.Builder()
         .pingInterval(15, TimeUnit.SECONDS)
@@ -64,7 +64,7 @@ class GeminiLiveClient @Inject constructor() {
 
     private var webSocket: WebSocket? = null
     private val events = MutableSharedFlow<LiveEvent>(extraBufferCapacity = 64)
-    val eventFlow: SharedFlow<LiveEvent> = events.asSharedFlow()
+    override val eventFlow: SharedFlow<LiveEvent> = events.asSharedFlow()
 
     // Bumped on every connect and every close. A closed socket's onClosed/onFailure fires
     // asynchronously — possibly after a brand-new session has already subscribed to [events] — and
@@ -73,15 +73,15 @@ class GeminiLiveClient @Inject constructor() {
 
     /** True from the moment the server confirms setup until the socket fails, closes or is closed —
      * lets a conversation that sat idle between turns find out the server dropped it. */
-    @Volatile var isOpen = false
+    @Volatile override var isOpen = false
         private set
 
     /** Why the last [connectAndSetup] failed, or null if it succeeded (or merely timed out with no
      * error — which on a head unit tethered to a phone usually still means the network). */
-    @Volatile var lastSetupFailure: FailureKind? = null
+    @Volatile override var lastSetupFailure: FailureKind? = null
         private set
 
-    @Volatile var lastSetupTimedOut = false
+    @Volatile override var lastSetupTimedOut = false
         private set
 
     /**
@@ -90,7 +90,7 @@ class GeminiLiveClient @Inject constructor() {
      * phone-tethered network when they are cold). Fire and forget: a failure only means the next session
      * connects the usual way. Carries no key.
      */
-    fun preconnect() {
+    override fun preconnect() {
         if (NetworkDebug.simulateOffline) return
         preconnectedAtMs = SystemClock.elapsedRealtime()
         val request = Request.Builder().url(LIVE_HOST_URL).head().build()
@@ -106,7 +106,7 @@ class GeminiLiveClient @Inject constructor() {
      * callers should fall back to the classic REST path on false, not retry indefinitely, since a
      * Live-capable model being a preview model means outright unavailability is a real outcome.
      */
-    suspend fun connectAndSetup(
+    override suspend fun connectAndSetup(
         apiKey: String,
         model: String,
         systemInstruction: GeminiContent,
@@ -200,7 +200,7 @@ class GeminiLiveClient @Inject constructor() {
         return result
     }
 
-    fun sendAudioChunk(pcm: ByteArray) {
+    override fun sendAudioChunk(pcm: ByteArray) {
         val message = LiveClientMessage(realtimeInput = LiveRealtimeInput(audio = LiveBlob(Base64.encodeToString(pcm, Base64.NO_WRAP), INPUT_AUDIO_MIME)))
         webSocket?.send(json.encodeToString(LiveClientMessage.serializer(), message))
     }
@@ -212,15 +212,15 @@ class GeminiLiveClient @Inject constructor() {
     }
 
     /** A message in text, as if said: the model answers it by voice. Used to have the assistant speak first. */
-    fun sendText(text: String) {
+    override fun sendText(text: String) {
         webSocket?.send(json.encodeToString(LiveClientMessage.serializer(), LiveClientMessage(realtimeInput = LiveRealtimeInput(text = text))))
     }
 
-    fun sendToolResponses(responses: List<LiveFunctionResponse>) {
+    override fun sendToolResponses(responses: List<LiveFunctionResponse>) {
         webSocket?.send(json.encodeToString(LiveClientMessage.serializer(), LiveClientMessage(toolResponse = LiveToolResponse(responses))))
     }
 
-    fun close() {
+    override fun close() {
         generation.incrementAndGet() // see [generation]: drop this socket's late callbacks
         isOpen = false
         webSocket?.close(1000, "done")

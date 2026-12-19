@@ -94,6 +94,12 @@ through the exterior speaker or change the drive mode.
 - **English, Arabic, Russian, Polish and Indonesian**: the whole app is translated, including full right-to-left layout for Arabic.
   *App language* (screens and messages) and *Reply language* (what the assistant answers in) are separate settings,
   as are the assistant's voice and, for Arabic, its dialect.
+- **A choice of service** (*Settings → Assistant → Service*, also offered in the setup): the conversation goes straight to
+  Google with a Gemini key, as it always has, or through **OpenRouter** with an OpenRouter key. With OpenRouter you pick the
+  *Live model* from its list, which shows only the live voice models the assistant can use: the ones that listen, speak and
+  can call functions, so they can operate the car. OpenRouter's live voice is in alpha and can change or stop working
+  without notice; web search and the choice of voice are Gemini's (through OpenRouter only Google's models use the chosen
+  voice). How it is put together: [architecture.md](docs/architecture.md#two-services).
 
 ### Experimental features (off by default)
 
@@ -137,7 +143,8 @@ a car whose framework names the feature the way it was confirmed on the developm
   one owner's log, and there that way worked: the car took the window, cabin-light and A/C commands, and the A/C reported its
   new settings. The drive modes and the exterior speaker are not offered on that car, because its software has no names for
   them. **DiLink 4** has not been tried on a car yet.
-- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/).
+- A **Gemini API key** from [Google AI Studio](https://aistudio.google.com/), or an **OpenRouter API key** from
+  [openrouter.ai](https://openrouter.ai/keys) that may use its realtime (live voice) API.
 - An internet connection for the head unit (for example a phone hotspot).
 - **ADB debugging** switched on in the head unit. It is used locally, over the loopback interface, to switch the
   steering-wheel service on and to run the helper process that talks to the vehicle services (the vehicle
@@ -151,7 +158,7 @@ a car whose framework names the feature the way it was confirmed on the developm
    `adb install` also puts a copy into the car's second Android user (the passenger screen's), which the car then asks
    to allow as a new ADB computer at every boot. If that has happened, remove the copy with
    `adb shell pm uninstall --user 999 com.bydassistantng` (the main user's app is not touched).
-2. Open the app and follow the setup: grant the microphone, enter your Gemini API key, and turn on the
+2. Open the app and follow the setup: grant the microphone, enter your Gemini API key (or choose OpenRouter there and enter that key), and turn on the
    steering-wheel button. You can run it again later from *Settings → App*; what you leave as it is stays.
 3. On BYD firmware, open the head unit's **auto-start** screen (Settings → Car → *Open auto-start settings*) and
    switch this app's toggle **off**: the head unit starts the app by itself only when its toggle is off. Without it the
@@ -171,7 +178,8 @@ channel (tested releases) and the **Beta** channel (newest builds first), and tu
 ## Privacy
 
 - What you say is streamed to the Gemini API to produce the reply. Nothing is sent anywhere else, and there is
-  no analytics or tracking.
+  no analytics or tracking. With OpenRouter chosen as the service it is streamed to OpenRouter instead, which passes it on to
+  the provider of the live model you picked.
 - With **Web search** on, the questions you ask are also sent to Google Search.
 - The update check asks GitHub for the project's list of releases (nothing about you or the car is sent). Turn it
   off under *Settings → App*.

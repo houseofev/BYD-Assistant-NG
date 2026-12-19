@@ -1,6 +1,7 @@
 package com.bydassistantng.ui.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,10 +9,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,11 +40,13 @@ import com.bydassistantng.audio.VoiceSpeaker
 import com.bydassistantng.data.ArabicDialect
 import com.bydassistantng.data.AssistantLanguage
 import com.bydassistantng.data.AssistantVoices
+import com.bydassistantng.data.LiveService
+import com.bydassistantng.gemini.LiveModel
 import com.bydassistantng.greeting.GreetingCoordinator
 import com.bydassistantng.memory.AddOutcome
 import com.bydassistantng.memory.MemoryFact
 import com.bydassistantng.memory.MemoryLimits
-import com.bydassistantng.ui.AiStudioKeyLink
+import com.bydassistantng.ui.ApiKeyLink
 import com.bydassistantng.ui.AppAlertDialog
 import com.bydassistantng.ui.label
 import com.bydassistantng.util.DilinkAutoStart
@@ -50,7 +56,7 @@ import com.bydassistantng.util.DilinkAutoStart
  * and how it sounds. Each page owns the dialogs its rows open.
  */
 
-/** The Gemini key, the language and the voice, and web search. */
+/** The service and its key (and, for OpenRouter, the live model), the language and the voice, and web search. */
 @Composable
 internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
     val language by viewModel.language.collectAsState()
@@ -65,6 +71,13 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
     LaunchedEffect(Unit) { viewModel.findHeadrestSpeaker() }
     val hasApiKey by viewModel.hasApiKey.collectAsState()
     val apiKeyMessage by viewModel.apiKeyMessage.collectAsState()
+    val liveService by viewModel.liveService.collectAsState()
+    val openRouterModel by viewModel.openRouterModel.collectAsState()
+    val openRouterModelName by viewModel.openRouterModelName.collectAsState()
+    val liveModels by viewModel.liveModels.collectAsState()
+    val onOpenRouter = liveService == LiveService.OPENROUTER
+    var showServiceChoice by remember { mutableStateOf(false) }
+    var showModelChoice by remember { mutableStateOf(false) }
     var showLanguageChoice by remember { mutableStateOf(false) }
     var showDialectChoice by remember { mutableStateOf(false) }
     var showVoiceChoice by remember { mutableStateOf(false) }
@@ -107,8 +120,36 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
             onDismiss = { showVoiceChoice = false },
         )
     }
+    if (showServiceChoice) {
+        ChoiceDialog(
+            title = stringResource(R.string.live_service_title),
+            options = listOf(
+                ChoiceOption(LiveService.GEMINI.name, stringResource(R.string.live_service_gemini), stringResource(R.string.live_service_gemini_desc)),
+                ChoiceOption(LiveService.OPENROUTER.name, stringResource(R.string.live_service_openrouter), stringResource(R.string.live_service_openrouter_desc)),
+            ),
+            selectedKey = liveService.name,
+            onSelect = { key ->
+                LiveService.entries.find { it.name == key }?.let { viewModel.setLiveService(it) }
+                showServiceChoice = false
+            },
+            onDismiss = { showServiceChoice = false },
+        )
+    }
+    if (showModelChoice) {
+        LiveModelDialog(
+            state = liveModels,
+            selectedId = openRouterModel,
+            onSelect = { model ->
+                viewModel.setOpenRouterModel(model)
+                showModelChoice = false
+            },
+            onRetry = { viewModel.loadLiveModels() },
+            onDismiss = { showModelChoice = false },
+        )
+    }
     if (showApiKey) {
         ApiKeyDialog(
+            service = liveService,
             hasKey = hasApiKey,
             message = apiKeyMessage,
             onSave = { viewModel.updateApiKey(it) },
@@ -120,13 +161,21 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         SettingsSection(stringResource(R.string.group_setup)) {
             row {
+                ChoiceSetting(
+                    title = stringResource(R.string.live_service_title),
+                    subtitle = stringResource(R.string.live_service_desc),
+                    value = stringResource(if (onOpenRouter) R.string.live_service_openrouter else R.string.live_service_gemini),
+                    onClick = { showServiceChoice = true },
+                )
+            }
+            row {
                 val open = {
                     viewModel.clearApiKeyMessage()
                     showApiKey = true
                 }
                 SettingRow(
-                    title = stringResource(R.string.api_key_title),
-                    subtitle = stringResource(if (hasApiKey) R.string.api_key_saved else R.string.api_key_none),
+                    title = stringResource(apiKeyTitle(liveService)),
+                    subtitle = stringResource(if (hasApiKey) R.string.api_key_saved else apiKeyNone(liveService)),
                     onClick = open,
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -142,6 +191,20 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
                         }
                     },
                 )
+            }
+            // OpenRouter has a list of live models to choose from; Google's own service has the one.
+            if (onOpenRouter) {
+                row {
+                    ChoiceSetting(
+                        title = stringResource(R.string.live_model_title),
+                        subtitle = stringResource(R.string.live_model_desc),
+                        value = openRouterModelName.ifBlank { openRouterModel },
+                        onClick = {
+                            viewModel.loadLiveModels()
+                            showModelChoice = true
+                        },
+                    )
+                }
             }
         }
         SettingsSection(stringResource(R.string.group_language_voice)) {
@@ -164,7 +227,7 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
             row {
                 ChoiceSetting(
                     title = stringResource(R.string.voice_title),
-                    subtitle = stringResource(R.string.voice_hint),
+                    subtitle = stringResource(R.string.voice_hint) + if (onOpenRouter) " " + stringResource(R.string.voice_note_openrouter) else "",
                     value = if (assistantVoice.isBlank()) stringResource(R.string.voice_default) else assistantVoice,
                     onClick = { showVoiceChoice = true },
                 )
@@ -175,7 +238,7 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
                 SwitchSetting(
                     title = stringResource(R.string.web_search_title),
                     subtitle = stringResource(R.string.web_search_desc),
-                    note = stringResource(R.string.web_search_note),
+                    note = stringResource(if (onOpenRouter) R.string.web_search_note_openrouter else R.string.web_search_note),
                     checked = webSearchEnabled,
                     onCheckedChange = { viewModel.setWebSearchEnabled(it) },
                 )
@@ -532,9 +595,71 @@ private fun MusicDuck.description(): String = stringResource(
     },
 )
 
-/** Where the Gemini API key is entered: a field, Save, Clear (when one is saved), and where to get one. */
+internal fun apiKeyTitle(service: LiveService): Int =
+    if (service == LiveService.OPENROUTER) R.string.api_key_title_openrouter else R.string.api_key_title
+
+private fun apiKeyNone(service: LiveService): Int =
+    if (service == LiveService.OPENROUTER) R.string.api_key_none_openrouter else R.string.api_key_none
+
+/** OpenRouter's live models, for choosing one: loading, the list, or why there is none (with a way to try again). */
+@Composable
+private fun LiveModelDialog(
+    state: LiveModelsState,
+    selectedId: String,
+    onSelect: (LiveModel) -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.live_model_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.live_model_list_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                when (state) {
+                    LiveModelsState.Idle, LiveModelsState.Loading -> Row(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.live_model_loading), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    is LiveModelsState.Failed -> {
+                        Text(state.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.live_model_retry)) }
+                    }
+                    is LiveModelsState.Loaded -> LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(state.models, key = { it.id }) { model ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onSelect(model) }.padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = model.id == selectedId, onClick = { onSelect(model) })
+                                Column(modifier = Modifier.padding(start = 8.dp)) {
+                                    Text(model.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(model.id, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+/** Where the service's API key is entered: a field, Save, Clear (when one is saved), and where to get one. */
 @Composable
 private fun ApiKeyDialog(
+    service: LiveService,
     hasKey: Boolean,
     message: String?,
     onSave: (String) -> Unit,
@@ -544,11 +669,11 @@ private fun ApiKeyDialog(
     var input by remember { mutableStateOf("") }
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.api_key_title)) },
+        title = { Text(stringResource(apiKeyTitle(service))) },
         text = {
             Column {
                 Text(
-                    stringResource(if (hasKey) R.string.api_key_saved else R.string.api_key_none),
+                    stringResource(if (hasKey) R.string.api_key_saved else apiKeyNone(service)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
@@ -559,7 +684,7 @@ private fun ApiKeyDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
-                AiStudioKeyLink(modifier = Modifier.padding(top = 8.dp))
+                ApiKeyLink(service, modifier = Modifier.padding(top = 8.dp))
                 if (hasKey) {
                     TextButton(onClick = onClear) { Text(stringResource(R.string.action_clear)) }
                 }

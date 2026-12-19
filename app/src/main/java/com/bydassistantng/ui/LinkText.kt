@@ -1,5 +1,6 @@
 package com.bydassistantng.ui
 
+import androidx.annotation.StringRes
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -25,10 +26,14 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.bydassistantng.R
+import com.bydassistantng.data.LiveService
 import com.bydassistantng.util.AppLanguage
 
 /** Where a Gemini API key is created. */
 const val AI_STUDIO_KEYS_URL = "https://aistudio.google.com/apikey"
+
+/** Where an OpenRouter API key is created. */
+const val OPENROUTER_KEYS_URL = "https://openrouter.ai/keys"
 
 /**
  * Opens [url] in a browser. When more than one app can open web links the system's "Open with" list is shown, so
@@ -60,18 +65,32 @@ fun openWebPage(context: Context, url: String): Boolean {
  * When the device has no browser, the address is shown to be typed in on another device.
  */
 @Composable
-fun AiStudioKeyLink(modifier: Modifier = Modifier) {
+fun AiStudioKeyLink(modifier: Modifier = Modifier) =
+    KeyLink(R.string.api_key_get_text, AI_STUDIO_KEYS_URL, R.string.api_key_open_failed, modifier)
+
+/** The same for an OpenRouter key: "To create your OpenRouter key, click here." */
+@Composable
+fun OpenRouterKeyLink(modifier: Modifier = Modifier) =
+    KeyLink(R.string.api_key_get_text_openrouter, OPENROUTER_KEYS_URL, R.string.api_key_open_failed_openrouter, modifier)
+
+/** The link to the page where the key of [service] is created. */
+@Composable
+fun ApiKeyLink(service: LiveService, modifier: Modifier = Modifier) =
+    if (service == LiveService.OPENROUTER) OpenRouterKeyLink(modifier) else AiStudioKeyLink(modifier)
+
+@Composable
+private fun KeyLink(@StringRes sentenceRes: Int, url: String, @StringRes openFailedRes: Int, modifier: Modifier) {
     val context = LocalContext.current
     var browserMissing by remember { mutableStateOf(false) }
     val linkLabel = stringResource(R.string.api_key_get_link)
-    val sentence = stringResource(R.string.api_key_get_text, linkLabel)
+    val sentence = stringResource(sentenceRes, linkLabel)
     val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
     val text = buildAnnotatedString {
         append(sentence)
         val start = sentence.indexOf(linkLabel)
         if (start >= 0) {
             addLink(
-                LinkAnnotation.Clickable("ai-studio-keys", linkStyle) { browserMissing = !openWebPage(context, AI_STUDIO_KEYS_URL) },
+                LinkAnnotation.Clickable("api-key-page", linkStyle) { browserMissing = !openWebPage(context, url) },
                 start,
                 start + linkLabel.length,
             )
@@ -81,7 +100,7 @@ fun AiStudioKeyLink(modifier: Modifier = Modifier) {
         Text(text, style = MaterialTheme.typography.bodySmall)
         if (browserMissing) {
             Text(
-                stringResource(R.string.api_key_open_failed),
+                stringResource(openFailedRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp),
