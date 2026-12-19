@@ -97,6 +97,7 @@ fun ArabicDialect.label(): String = stringResource(
         ArabicDialect.GULF -> R.string.dialect_gulf
         ArabicDialect.EGYPTIAN -> R.string.dialect_egyptian
         ArabicDialect.LEVANTINE -> R.string.dialect_levantine
+        ArabicDialect.LEBANESE -> R.string.dialect_lebanese
         ArabicDialect.MAGHREBI -> R.string.dialect_maghrebi
         ArabicDialect.MODERN_STANDARD -> R.string.dialect_msa
     },

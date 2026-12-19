@@ -373,7 +373,7 @@ fun voiceAssistantSystemPrompt(
     // Only said when it can matter: an assistant fixed to English or Russian never speaks Arabic.
     val dialectInstruction = dialect.promptName
         ?.takeIf { language == AssistantLanguage.AUTO || language == AssistantLanguage.ARABIC }
-        ?.let { " When you reply in Arabic, speak $it — not another dialect." }
+        ?.let { " When you reply in Arabic, speak $it — not another dialect." + dialect.promptHint?.let { hint -> " $hint" }.orEmpty() }
         .orEmpty()
     // Indonesian read word for word from English sounds stiff in a car; say how it should sound. Only said when the
     // assistant may answer in it.

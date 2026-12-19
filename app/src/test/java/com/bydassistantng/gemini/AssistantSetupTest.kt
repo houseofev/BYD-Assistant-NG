@@ -152,6 +152,17 @@ class AssistantSetupTest {
     }
 
     @Test
+    fun lebaneseIsNamedAndDescribedSoItIsNotTakenForGeneralLevantine() {
+        val lebanese = voiceAssistantSystemPrompt(AssistantLanguage.ARABIC, dialect = ArabicDialect.LEBANESE)
+        assertTrue(lebanese, lebanese.contains("speak Lebanese Arabic — not another dialect. Speak the everyday Arabic of Lebanon"))
+        assertTrue(lebanese, lebanese.contains("not another Levantine dialect"))
+        // The other dialects are named only, as before.
+        val levantine = voiceAssistantSystemPrompt(AssistantLanguage.ARABIC, dialect = ArabicDialect.LEVANTINE)
+        assertTrue(levantine, levantine.contains("speak Levantine Arabic — not another dialect. Keep replies short"))
+        assertFalse(voiceAssistantSystemPrompt(AssistantLanguage.RUSSIAN, dialect = ArabicDialect.LEBANESE).contains("Lebanon"))
+    }
+
+    @Test
     fun theAssistantIsToldWhereTheNavigationAppIsChosenInsteadOfRememberingOne() {
         val path = "Settings > Car > Navigation app"
         val told = voiceAssistantSystemPrompt(AssistantLanguage.AUTO, conversation = true, navigationAppPath = path)

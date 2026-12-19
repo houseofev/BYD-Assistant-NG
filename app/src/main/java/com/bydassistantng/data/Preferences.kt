@@ -30,12 +30,21 @@ import javax.inject.Singleton
 
 enum class AssistantLanguage(val bcp47: String) { AUTO(""), ENGLISH("en"), ARABIC("ar"), RUSSIAN("ru"), POLISH("pl"), INDONESIAN("id") }
 
-/** Which Arabic the assistant should speak. [MATCH] says nothing, so the model follows the user. */
-enum class ArabicDialect(val promptName: String?) {
+/**
+ * Which Arabic the assistant should speak. [MATCH] says nothing, so the model follows the user. [promptHint] is said after
+ * the name where the name alone is not enough: asked for Lebanese, a model tends to fall back on formal Arabic or on a
+ * general Levantine, so it is told how Lebanese sounds.
+ */
+enum class ArabicDialect(val promptName: String?, val promptHint: String? = null) {
     MATCH(null),
     GULF("Gulf Arabic"),
     EGYPTIAN("Egyptian Arabic"),
     LEVANTINE("Levantine Arabic"),
+    LEBANESE(
+        "Lebanese Arabic",
+        "Speak the everyday Arabic of Lebanon, the way people in Beirut talk, with its own words (such as هيدا, هلّق, شو, " +
+            "كتير, منيح, بدّي) and pronunciation, not formal Arabic and not another Levantine dialect.",
+    ),
     MAGHREBI("Maghrebi Arabic (North African)"),
     MODERN_STANDARD("Modern Standard Arabic"),
 }

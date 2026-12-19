@@ -131,6 +131,7 @@
     <string name="dialect_gulf">Teluk</string>
     <string name="dialect_egyptian">Mesir</string>
     <string name="dialect_levantine">Syam (Levant)</string>
+    <string name="dialect_lebanese">Lebanon</string>
     <string name="dialect_maghrebi">Maghribi</string>
     <string name="dialect_msa">Arab Standar Modern</string>
     <string name="voice_title">Suara</string>

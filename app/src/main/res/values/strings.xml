@@ -128,6 +128,7 @@
     <string name="dialect_gulf">Gulf</string>
     <string name="dialect_egyptian">Egyptian</string>
     <string name="dialect_levantine">Levantine</string>
+    <string name="dialect_lebanese">Lebanese</string>
     <string name="dialect_maghrebi">Maghrebi</string>
     <string name="dialect_msa">Modern Standard</string>
     <string name="voice_title">Voice</string>
