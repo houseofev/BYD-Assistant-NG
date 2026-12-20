@@ -104,5 +104,14 @@
                 <action android:name="com.bydassistantng.debug.MODEL_CHECK" />
             </intent-filter>
         </receiver>
+        <!-- Runs a recording through the wake word's engine and logs whether the phrase was heard in it. -->
+        <receiver
+            android:name="com.bydassistantng.debug.DebugWakeWordReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.bydassistantng.debug.WAKE_FILE" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

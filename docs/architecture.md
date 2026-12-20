@@ -19,6 +19,7 @@ A short tour for contributors. For the vehicle side, see [byd-internals](byd-int
 | `apps/`, `media/`, `navigation/` | The non-vehicle tools: open an app, close an app you installed, media keys, navigation. Also `CarApps`: the apps of the Install APK page of the settings, with the uninstall and the passenger-screen switch |
 | `passenger/` | The passenger screen: the tool, the helper command that runs it as the shell user, and the parsing of what the system reports (apps, backlight, brightness) |
 | `cluster/` | Experimental: the tool, helper command, parsing and the availability check for putting an app on the instrument cluster |
+| `wake/` | The wake word: reading a typed phrase into sounds (`WakePhrase`), the engine that listens for them (`WakeWordEngine`, sherpa-onnx) and the thread that feeds it the microphone (`WakeWordListener`) |
 | `phone/` | The pairing with a phone: the page the car serves for typing an API key or sending an APK (`PhoneLink`, `PhoneLinkSession`, `PhonePages`), the few lines of HTTP under it (`LanHttpServer`), what keeps a key unreadable on the Wi-Fi (`OneTimePad`), the QR code (`QrCode`) and the install (`PhoneApkInstaller`) |
 | `ui/` | The screens: home, the first-time setup (`OnboardingScreen`: a list of steps beside the current one, with Back/Skip/Next; the microphone and the Gemini key are required, the rest can be skipped), settings, about (Jetpack Compose). `ui/theme` is the one palette for the whole app; the settings are a list of groups (`SettingsCategory`) with the chosen group's page beside it (`SettingsScreen`, with one pane per group in `SettingsPanes*`) and a search over all of them; `ui/settings/SettingsComponents` holds the card/row/switch/stepper/dialog pieces those pages are built from; `ui/TapSound` gives Compose taps the system tap sound |
 | `util/AppLanguage` | In-app language and layout direction |
@@ -104,6 +105,32 @@ and stop it.
   in the page could not send the code.
 
 What a stranger on the network can and cannot do is written out in [SECURITY.md](../SECURITY.md#the-pages-for-a-phone).
+
+## The wake word
+
+Saying a phrase can do what the steering-wheel button does. The engine is the open-vocabulary keyword spotter of
+sherpa-onnx with its small Chinese and English model (`sherpa-onnx-kws-zipformer-zh-en-3M-2025-12-20`): a tiny speech
+recogniser that only looks for the sounds it is told to, so the phrase is whatever the user types and no model is trained
+for it. It was chosen by trying it: on recorded voices it heard "Hi BYD" every time, where the project's English-only model,
+which works in pieces of words rather than sounds, did not hear "BYD" at all as typed and missed it one time in nine at
+best when it was spelled out.
+
+- `WakePhrase` turns the phrase into sounds when it is typed, and the sounds are what is kept: a word of the pronouncing
+  dictionary that comes with the model is read as it says, a word without a vowel ("BYD") letter by letter, any other word
+  by a few rules of English spelling, which the settings call a guess. Only Latin letters can be read.
+- `WakeWordListener` runs one thread: it opens the microphone, feeds the engine a tenth of a second at a time, and reports
+  the phrase to its host. The host is `WheelKeyService`, because that is what runs when the app is not on the screen; it
+  answers by starting a conversation exactly as for a press. While the host is busy (a conversation, a broadcast, the
+  button held) the listener lets go of the microphone. The service can be replaced by the system with the next instance
+  up before the last has gone, so the listening belongs to the last host that asked for it.
+- The engine is native code. A note is left before it is started and removed once it has loaded and run once on silence;
+  a note found at the next start means the engine took the app down, and it is not started again until the user switches
+  the wake word on anew.
+- The library comes as one `.aar` from the project's GitHub release (an Ivy repository in `settings.gradle.kts`, with its
+  SHA-256 pinned in `gradle/verification-metadata.xml`); its classes are kept from the minifier by `app/keep-rules.pro`,
+  because the native code finds them by name. Native libraries are stored compressed in the APK for its sake.
+- An emulator on a PC runs ARM code by translating it, and the engine does not survive that. So the debug build also
+  carries the x86_64 libraries, and `DebugWakeWordReceiver` runs a recording through the engine on such an emulator.
 
 ## Talking over the assistant
 

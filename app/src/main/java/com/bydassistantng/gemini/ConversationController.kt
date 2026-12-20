@@ -119,6 +119,7 @@ class ConversationController @Inject constructor(
                             switchedOff = switchedOff,
                             navigationAppPath = SettingsPaths.navigationApp(context),
                             favoritePlacesPath = SettingsPaths.favoritePlaces(context),
+                            userName = preferencesRepository.userName.first(),
                         ),
                     ),
                 ),

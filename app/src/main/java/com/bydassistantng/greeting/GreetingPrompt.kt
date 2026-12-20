@@ -30,10 +30,13 @@ object GreetingPrompt {
      * @param language the language to greet in when none is fixed in the settings (the assistant then has nothing
      *   the driver said to follow); null when the settings already fix one.
      * @param notes whether the assistant has long-term notes it may find a way of being greeted in.
+     * @param name what the driver asked to be called (Settings → Assistant), or null when they have not said.
      */
-    fun build(partOfDay: PartOfDay, time: TimeOfDay, outsideCelsius: Int?, language: String?, notes: Boolean): String = buildString {
+    fun build(partOfDay: PartOfDay, time: TimeOfDay, outsideCelsius: Int?, language: String?, notes: Boolean, name: String? = null): String = buildString {
         append("This is an automatic message, not the driver speaking: the driver has just sat down and shut the door. ")
-        append("Greet them out loud now. By default say only this, in this order: ")
+        append("Greet them out loud now. ")
+        if (!name.isNullOrBlank()) append("They have asked to be called \"$name\": say that name in the greeting. ")
+        append("By default say only this, in this order: ")
         append(
             when (partOfDay) {
                 PartOfDay.MORNING -> "a good morning"

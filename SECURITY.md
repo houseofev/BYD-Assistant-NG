@@ -142,8 +142,29 @@ HTTP cannot prevent that), someone there who sends five wrong codes to make the 
 app you chose to install. An app on the head unit can do whatever the car lets it, so
 install only what you trust, and prefer the phone's own hotspot to a shared network when using either page.
 
+## The wake word
+
+With *Settings → Conversation → Wake word* on (it is off until you switch it on), the app keeps the microphone open while
+the assistant is idle and listens for your phrase. Here is exactly what that means:
+
+- **It listens on the car.** The sound goes into a small keyword spotter inside the app (sherpa-onnx, open source) that
+  looks for the sounds of your phrase and nothing else. It is not recorded, not written to the log, not kept once it has
+  been looked at, and not sent anywhere. The spotter needs no internet.
+- **Only what follows the phrase leaves the car.** Hearing the phrase does what a press of the steering-wheel button does:
+  a conversation starts, and from then on your voice goes to the chosen service as in any conversation. A phrase heard by
+  mistake (in talk, or from the radio) starts one too; it ends by itself after a few seconds in which nobody speaks to it.
+- **It lets go of the microphone when the assistant has it.** During a conversation or a broadcast the listening stops, so
+  the assistant saying the phrase cannot start itself.
+- **It runs only with the steering-wheel button's service**, which is what the app has running when it is not on the
+  screen. Android shows its microphone indicator for as long as the listening goes on.
+- **Where the spotter comes from.** Its library is not in a Maven repository: the build downloads one file from the
+  sherpa-onnx project's GitHub release and refuses it unless its SHA-256 is the one in `gradle/verification-metadata.xml`.
+  Its model and pronouncing dictionary are in the app (`app/src/main/assets/wake`).
+
 ## Data
 
+- **Your name**, if you set one (*Settings → Assistant*), is kept on the car and is part of the instructions the assistant is
+  given at the start of each conversation, so it goes to the chosen service with them.
 - **Voice** is streamed to Google's Gemini API over TLS and is not stored by the app. With *Web search* on, your
   questions also go to Google Search. Google's own terms apply to that data. With OpenRouter chosen as the service
   (*Settings → Assistant → Service*) the voice goes to OpenRouter's realtime API over TLS instead, which passes it on to the

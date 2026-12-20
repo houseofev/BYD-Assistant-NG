@@ -12,6 +12,7 @@ import com.bydassistantng.memory.MemoryContext
 import com.bydassistantng.memory.MemoryFacts
 import com.bydassistantng.memory.RecentExchanges
 import com.bydassistantng.memory.RememberTool
+import com.bydassistantng.data.UserName
 import com.bydassistantng.data.ArabicDialect
 import com.bydassistantng.data.AssistantLanguage
 import com.bydassistantng.media.MediaControlTool
@@ -331,6 +332,7 @@ fun voiceAssistantSystemPrompt(
     notOnThisCar: List<SwitchableFeature> = emptyList(),
     navigationAppPath: String? = null,
     favoritePlacesPath: String? = null,
+    userName: String = "",
 ): String {
     // A fixed language is a firm rule and is said twice (here and again at the very end): a model that listens in many
     // languages, and was told only once, tends to answer in whichever it heard, which an unclear word can make the wrong one.
@@ -424,6 +426,8 @@ fun voiceAssistantSystemPrompt(
             "by a name that is not saved (such as home), say they can save it by asking you to save where the car is under " +
             "that name when they are there, or in $it."
     }.orEmpty()
+    // What the user asked to be called (Settings → Assistant), so that the assistant can say it.
+    val nameInstruction = UserName.instruction(userName)?.let { " $it" }.orEmpty()
     // Opt-in: music with singing can reach the microphone, and the model takes sung words for someone speaking to it.
     val musicInstruction = if (musicHint) {
         " Music may be playing in the car. Sung words and other music are not the driver speaking to you: ignore them, and " +
@@ -437,7 +441,7 @@ fun voiceAssistantSystemPrompt(
         "control something in the car and a matching function is available, call that function instead " +
         "of describing the action in words. If no matching function is available, say plainly that you cannot do " +
         "that rather than pretending to have done it, and do not say that the system or the car does not allow it." +
-        "$searchInstruction$memoryInstruction$musicInstruction$switchedOffInstruction" +
+        "$nameInstruction$searchInstruction$memoryInstruction$musicInstruction$switchedOffInstruction" +
         (
             if (conversation) {
                 " This is an ongoing conversation: after you answer, the user may keep talking, so answer " +

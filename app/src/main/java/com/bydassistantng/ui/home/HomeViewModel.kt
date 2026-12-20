@@ -63,6 +63,10 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Idle)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    /** What the user asked to be called (Settings → Assistant); blank when they have not said. */
+    val userName: StateFlow<String> = preferencesRepository.userName
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
     val vehicleControlEnabled: StateFlow<Boolean> =
         preferencesRepository.vehicleControlEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CoreFeatures.VEHICLE_CONTROL_DEFAULT)
 

@@ -33,6 +33,8 @@ import com.bydassistantng.util.AppLogger
 import com.bydassistantng.util.WheelKeys
 import com.bydassistantng.util.hasMicPermission
 import com.bydassistantng.vehicle.ShellHelperVehicleController
+import com.bydassistantng.wake.WakeSensitivity
+import com.bydassistantng.wake.WakeWordListener
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -90,6 +93,7 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
     @Inject lateinit var earcons: Earcons
     @Inject lateinit var liveBroadcast: LiveBroadcast
     @Inject lateinit var carLink: ShellHelperVehicleController
+    @Inject lateinit var wakeWordListener: WakeWordListener
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
@@ -126,6 +130,15 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
         scope.launch { preferencesRepository.exteriorSpeakerEnabled.collect { exteriorSettingOn = it } }
         scope.launch { preferencesRepository.vehicleControlEnabled.collect { vehicleControlOn = it } }
         scope.launch { liveBroadcast.events.collect { handleBroadcastEvent(it) } }
+        // The wake phrase starts a conversation the way the button does. It lives here because this service is what is
+        // running when the app is not on the screen, and because the button's own press has to be told from it.
+        scope.launch {
+            combine(preferencesRepository.wakeWordEnabled, preferencesRepository.wakeWordSounds, preferencesRepository.wakeWordSensitivity) { on, sounds, level ->
+                Triple(on, sounds, level)
+            }.distinctUntilChanged().collect { (on, sounds, level) ->
+                if (on) wakeWordListener.start(sounds, WakeSensitivity.of(level), wakeWordHost) else wakeWordListener.stop(wakeWordHost)
+            }
+        }
         // Where the music goes and how loud the voice is during a broadcast are remembered between broadcasts, and the choices that hover over the
         // screen show what is in effect.
         scope.launch { preferencesRepository.liveBroadcastMusicMode.collect { liveBroadcast.setMusicMode(it) } }
@@ -186,6 +199,8 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        // Only if the listening is still this instance's: the system may have started the next one already.
+        wakeWordListener.stop(wakeWordHost)
         keyCaptureListener = null
         liveBroadcast.stop()
         handler.removeCallbacksAndMessages(null)
@@ -396,6 +411,23 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
      * that moment (listening, thinking or speaking). Decided from what is actually running rather than
      * a separately tracked flag, since a conversation can also end on its own (silence, "stop").
      */
+    // What the wake word's listener asks of this service, and tells it. Called on the listener's thread.
+    private val wakeWordHost = WakeWordListener.Host(busy = { wakeWordBusy }, onHeard = { handler.post { onWakeWord() } })
+
+    /** While this holds the wake phrase is not listened for: the microphone is the assistant's, or the button is being held. */
+    private val wakeWordBusy: Boolean
+        get() = busy || holdDetector.inProgress
+
+    /** The wake phrase was heard: what a press of the button does when nothing is going on, and nothing otherwise. */
+    private fun onWakeWord() {
+        if (wakeWordBusy) return
+        AppLogger.log(TAG, "Starting a conversation for the wake phrase")
+        startNewTurn()
+    }
+
+    /** For the debug build's check of the wake word: what happens once the phrase has been heard. */
+    internal fun wakeWordHeardForDebug() = onWakeWord()
+
     private fun onTriggerPressed() {
         when {
             liveConversationController.inConversation -> liveConversationController.endConversation()

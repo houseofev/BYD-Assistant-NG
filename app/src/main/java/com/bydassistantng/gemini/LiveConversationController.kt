@@ -244,6 +244,7 @@ class LiveConversationController @Inject constructor(
     private var vehicleControlEnabledForSession = false
     private var languageForSession = AssistantLanguage.AUTO
     private var dialectForSession = ArabicDialect.MATCH
+    private var userNameForSession = ""
     private var webSearchForSession = false
     private var voiceForSession: String? = null
     private var searchBlockedUntilMs = 0L
@@ -577,6 +578,7 @@ class LiveConversationController @Inject constructor(
         AppLogger.log(TAG, "Reply language: $languageForSession")
         vehicleControlEnabledForSession = preferencesRepository.vehicleControlEnabled.first()
         dialectForSession = preferencesRepository.arabicDialect.first()
+        userNameForSession = preferencesRepository.userName.first()
         // Off while a recent session showed the server refusing it (see [searchBlockedUntilMs]).
         webSearchSwitchOnForSession = preferencesRepository.webSearchEnabled.first()
         // Google Search is a tool Google runs itself: only its own Live API has it (an OpenRouter session ends if it is asked for).
@@ -827,6 +829,7 @@ class LiveConversationController @Inject constructor(
                         notOnThisCar = notOnThisCar,
                         navigationAppPath = SettingsPaths.navigationApp(context),
                         favoritePlacesPath = SettingsPaths.favoritePlaces(context),
+                        userName = userNameForSession,
                     ),
                 ),
             ),

@@ -231,6 +231,9 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
                 }
             }
         }
+        SettingsSection(stringResource(R.string.group_you)) {
+            row { UserNameRow(viewModel) }
+        }
         SettingsSection(stringResource(R.string.group_language_voice)) {
             row {
                 ChoiceSetting(
@@ -353,6 +356,7 @@ internal fun ConversationPane(viewModel: SettingsViewModel) {
     val sensitivity by viewModel.voiceSensitivity.collectAsState()
     val levelGate by viewModel.levelGateEnabled.collectAsState()
     val musicHint by viewModel.musicHintEnabled.collectAsState()
+    val wakeWordOn by viewModel.wakeWordEnabled.collectAsState()
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         SettingsSection("") {
@@ -391,6 +395,7 @@ internal fun ConversationPane(viewModel: SettingsViewModel) {
                 )
             }
         }
+        SettingsSection(stringResource(R.string.group_wake_word)) { wakeWordRows(viewModel, wakeWordOn) }
         SettingsSection(stringResource(R.string.group_music_in_background)) {
             row {
                 SwitchSetting(

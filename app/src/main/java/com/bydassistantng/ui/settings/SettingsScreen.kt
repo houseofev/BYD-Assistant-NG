@@ -350,6 +350,8 @@ private fun searchIndex(viewModel: SettingsViewModel, hasCarVoice: Boolean): Lis
     add(SettingsCategory.INSTALL, R.string.install_title)
     add(SettingsCategory.INSTALL, R.string.group_apps)
     add(SettingsCategory.INSTALL, R.string.apps_uninstall_search)
+    add(SettingsCategory.ASSISTANT, R.string.name_title)
+    add(SettingsCategory.CONVERSATION, R.string.group_wake_word)
     add(SettingsCategory.ASSISTANT, R.string.assistant_language_title)
     add(SettingsCategory.ASSISTANT, R.string.dialect_title)
     add(SettingsCategory.ASSISTANT, R.string.voice_title)

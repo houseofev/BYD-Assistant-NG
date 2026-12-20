@@ -52,10 +52,16 @@ import com.bydassistantng.vehicle.DriveModeControl
 import com.bydassistantng.vehicle.DriveModeRoute
 import com.bydassistantng.vehicle.DriveModeSwitch
 import com.bydassistantng.vehicle.ShellHelperVehicleController
+import com.bydassistantng.wake.WakeModel
+import com.bydassistantng.wake.WakePhrase
+import com.bydassistantng.wake.WakeSensitivity
+import com.bydassistantng.wake.WakeWordListener
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -124,6 +130,7 @@ class SettingsViewModel @Inject constructor(
     private val openRouterCatalog: OpenRouterCatalog,
     private val phoneLinkController: PhoneLink,
     private val carAppsSource: CarApps,
+    private val wakeWordListener: WakeWordListener,
     exteriorSpeaker: Optional<ExteriorSpeaker>,
     driveModes: Optional<DriveModeSwitch>,
 ) : ViewModel() {
@@ -150,6 +157,53 @@ class SettingsViewModel @Inject constructor(
 
     val voiceSensitivity: StateFlow<Int> = preferencesRepository.voiceSensitivity
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VoiceSensitivity.DEFAULT)
+
+    /** Whether the assistant also starts when it hears the wake phrase. */
+    val wakeWordEnabled: StateFlow<Boolean> = preferencesRepository.wakeWordEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setWakeWordEnabled(enabled: Boolean) {
+        // Switched on by hand: an engine that once took the app down on this unit may be tried again.
+        if (enabled) wakeWordListener.forgive()
+        viewModelScope.launch { preferencesRepository.setWakeWordEnabled(enabled) }
+    }
+
+    val wakeWordPhrase: StateFlow<String> = preferencesRepository.wakeWordPhrase
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WakePhrase.DEFAULT)
+
+    val wakeWordSensitivity: StateFlow<Int> = preferencesRepository.wakeWordSensitivity
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WakeSensitivity.DEFAULT.ordinal)
+
+    fun setWakeWordSensitivity(index: Int) {
+        viewModelScope.launch { preferencesRepository.setWakeWordSensitivity(index) }
+    }
+
+    /** What the listening is doing right now. */
+    val wakeWordState: StateFlow<WakeWordListener.State> = wakeWordListener.state
+
+    private val _wakeWordReading = MutableStateFlow<WakePhrase.Reading.Ok?>(null)
+    /** How the phrase that was last saved was read into sounds, for the page to say which words were spelled or guessed. */
+    val wakeWordReading: StateFlow<WakePhrase.Reading.Ok?> = _wakeWordReading.asStateFlow()
+
+    /** Reads [text] into sounds with the model's dictionary, keeps it if it can be listened for, and says how that went. */
+    fun saveWakePhrase(text: String, onResult: (WakePhrase.Reading) -> Unit) {
+        viewModelScope.launch {
+            val reading = withContext(Dispatchers.IO) { WakePhrase.read(text) { WakeModel.lookUp(context, it) } }
+            if (reading is WakePhrase.Reading.Ok) {
+                preferencesRepository.setWakeWord(reading.phrase, reading.soundsText)
+                _wakeWordReading.value = reading
+            }
+            onResult(reading)
+        }
+    }
+
+    /** What the user asked to be called; blank when they have not said. */
+    val userName: StateFlow<String> = preferencesRepository.userName
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    fun setUserName(name: String) {
+        viewModelScope.launch { preferencesRepository.setUserName(name) }
+    }
 
     fun setVoiceSensitivity(step: Int) {
         viewModelScope.launch { preferencesRepository.setVoiceSensitivity(step) }

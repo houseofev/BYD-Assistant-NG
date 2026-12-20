@@ -122,6 +122,13 @@ android {
         debug {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            // An emulator on a PC runs the app's ARM code by translating it, and the wake word's engine does not survive
+            // that (it reads what processor it is on as it starts, and finds none). So the debug build, which is the one
+            // tried on emulators, also carries the engine and the echo canceller built for a PC's processor. The builds
+            // that go to cars stay ARM only.
+            ndk {
+                abiFilters += listOf("x86_64")
+            }
         }
 
         release {
@@ -130,6 +137,8 @@ android {
                 isMinifyEnabled = true
                 isShrinkResources = true
             }
+            // What the minifier may not rename or drop although no Kotlin code names it (see the file).
+            proguardFiles("keep-rules.pro")
             signingConfig = if (file("signing.properties").exists()) {
                 signingConfigs.getByName("release")
             } else {
@@ -146,6 +155,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+    // The wake word's engine is 26 MB of native code. Stored compressed it adds about 10 MB to the APK, which is what a
+    // car downloads for an update and what a phone sends to the car; the system unpacks it once, when the app is installed.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
     buildFeatures {
         compose = true
@@ -192,6 +208,12 @@ dependencies {
     implementation(libs.okhttp)
     // The QR code a phone scans to reach the car's page (the encoder only: nothing here reads one).
     implementation(libs.zxing.core)
+    // The engine that listens for the wake word, on the car and without the internet (see settings.gradle.kts for where
+    // it comes from). The build with ONNX Runtime linked in: one native library rather than four.
+    implementation(libs.sherpa.onnx) {
+        // It is published as an .aar alone, with no file that says so.
+        artifact { type = "aar" }
+    }
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore.preferences)
 

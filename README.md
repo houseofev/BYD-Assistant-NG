@@ -109,6 +109,12 @@ through the exterior speaker or change the drive mode.
   screen. The same page of the settings lists the apps on the car, to open them and to uninstall the ones you installed;
   the phone's page shows them too, as a wall of tiles, with the same uninstall. An app you installed can also be enabled
   on the passenger screen, on a car that has one.
+- **Wake word** (*Settings → Conversation → Wake word*, off by default): say a phrase and the assistant starts, as a press
+  of the steering-wheel button does. The phrase is "Hi BYD" until you type another one, in Latin letters. The listening
+  is done on the car, by a small open-source keyword spotter, and nothing is sent anywhere until the conversation starts
+  ([SECURITY.md](SECURITY.md#the-wake-word)). It needs the steering-wheel button's service on.
+- **Your name** (*Settings → Assistant*): tell the assistant what to call you. It says the name in its greeting and now
+  and then in its answers, and the home screen greets you by it.
 
 ### Experimental features (off by default)
 

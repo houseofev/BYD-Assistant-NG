@@ -20,6 +20,8 @@ import com.bydassistantng.audio.VoiceSpeaker
 import com.bydassistantng.navigation.FavoritePlace
 import com.bydassistantng.navigation.FavoritePlaces
 import com.bydassistantng.navigation.SavePlaceResult
+import com.bydassistantng.wake.WakePhrase
+import com.bydassistantng.wake.WakeSensitivity
 import com.bydassistantng.util.WheelKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -108,6 +110,42 @@ class PreferencesRepository @Inject constructor(@ApplicationContext context: Con
         val LIVE_SERVICE = stringPreferencesKey("live_service")
         val OPENROUTER_MODEL = stringPreferencesKey("openrouter_model")
         val OPENROUTER_MODEL_NAME = stringPreferencesKey("openrouter_model_name")
+        val WAKE_WORD_ENABLED = booleanPreferencesKey("wake_word_enabled")
+        val WAKE_WORD_PHRASE = stringPreferencesKey("wake_word_phrase")
+        val WAKE_WORD_SOUNDS = stringPreferencesKey("wake_word_sounds")
+        val WAKE_WORD_SENSITIVITY = intPreferencesKey("wake_word_sensitivity")
+        val USER_NAME = stringPreferencesKey("user_name")
+    }
+
+    /**
+     * Whether the assistant also starts when it hears the wake phrase. Off until it is switched on: it is the one thing
+     * that keeps the microphone open when nothing has been pressed.
+     */
+    val wakeWordEnabled: Flow<Boolean> = dataStore.data.map { it[Keys.WAKE_WORD_ENABLED] ?: false }
+    suspend fun setWakeWordEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.WAKE_WORD_ENABLED] = enabled }
+    }
+
+    /** The wake phrase as the user typed it, and the sounds it was read into (see [WakePhrase]), which are what is listened for. */
+    val wakeWordPhrase: Flow<String> = dataStore.data.map { it[Keys.WAKE_WORD_PHRASE] ?: WakePhrase.DEFAULT }
+    val wakeWordSounds: Flow<String> = dataStore.data.map { it[Keys.WAKE_WORD_SOUNDS] ?: WakePhrase.DEFAULT_SOUNDS }
+    suspend fun setWakeWord(phrase: String, sounds: String) {
+        dataStore.edit {
+            it[Keys.WAKE_WORD_PHRASE] = phrase
+            it[Keys.WAKE_WORD_SOUNDS] = sounds
+        }
+    }
+
+    /** How easily the wake phrase is taken as heard: the place of a [WakeSensitivity] in its list. */
+    val wakeWordSensitivity: Flow<Int> = dataStore.data.map { WakeSensitivity.of(it[Keys.WAKE_WORD_SENSITIVITY] ?: WakeSensitivity.DEFAULT.ordinal).ordinal }
+    suspend fun setWakeWordSensitivity(index: Int) {
+        dataStore.edit { it[Keys.WAKE_WORD_SENSITIVITY] = WakeSensitivity.of(index).ordinal }
+    }
+
+    /** What the user asked to be called; blank when they have not said. */
+    val userName: Flow<String> = dataStore.data.map { UserName.clean(it[Keys.USER_NAME].orEmpty()) }
+    suspend fun setUserName(name: String) {
+        dataStore.edit { it[Keys.USER_NAME] = UserName.clean(name) }
     }
 
     /** Which service carries the conversation. Google's own, unless the user chose OpenRouter. */

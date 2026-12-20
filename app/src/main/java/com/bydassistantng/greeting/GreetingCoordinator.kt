@@ -2,6 +2,7 @@ package com.bydassistantng.greeting
 
 import android.content.Context
 import com.bydassistantng.audio.VoiceSpeaker
+import com.bydassistantng.data.UserName
 import com.bydassistantng.data.AssistantLanguage
 import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.gemini.LiveConversationController
@@ -81,6 +82,8 @@ class GreetingCoordinator internal constructor(
     private val hasNetwork: () -> Boolean = { true },
     private val languageToGreetIn: suspend () -> String?,
     private val notesInUse: suspend () -> Boolean,
+    // What the driver asked to be called; blank when they have not said.
+    private val userName: suspend () -> String = { "" },
     // Opens the assistant's server session ahead of the greeting, and lets it go if the greeting does not happen.
     private val prepareSession: suspend () -> Unit,
     private val discardSession: () -> Unit,
@@ -105,6 +108,7 @@ class GreetingCoordinator internal constructor(
         // The debug build's "simulated offline" switch counts too, so that the real wait can be tried on the car.
         hasNetwork = { !NetworkDebug.simulateOffline && NetworkState.hasNetwork(context) },
         notesInUse = { preferences.longTermMemoryEnabled.first() },
+        userName = { preferences.userName.first() },
         prepareSession = { conversation.prepare() },
         discardSession = { conversation.discardPrepared() },
         speaker = {
@@ -313,7 +317,10 @@ class GreetingCoordinator internal constructor(
 
     private suspend fun opening(): String {
         val time = timeOfDay()
-        return GreetingPrompt.build(GreetingPrompt.partOfDay(time.hour), time, readOutsideTemperature(), languageToGreetIn(), notesInUse())
+        return GreetingPrompt.build(
+            GreetingPrompt.partOfDay(time.hour), time, readOutsideTemperature(), languageToGreetIn(), notesInUse(),
+            name = UserName.clean(userName()).ifEmpty { null },
+        )
     }
 
     /**

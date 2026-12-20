@@ -44,6 +44,7 @@ import com.bydassistantng.util.hasMicPermission
 fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
+    val userName by viewModel.userName.collectAsState()
     val vehicleControlEnabled by viewModel.vehicleControlEnabled.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val justUpdatedTo by viewModel.justUpdatedTo.collectAsState()
@@ -77,7 +78,7 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel:
                 }
 
                 Text(
-                    text = statusText(uiState),
+                    text = statusText(uiState, userName),
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                     color = if (uiState is HomeUiState.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
@@ -148,8 +149,9 @@ private fun UpdateNote(
 }
 
 @Composable
-private fun statusText(state: HomeUiState): String = when (state) {
-    HomeUiState.Idle -> stringResource(R.string.home_tap_to_talk)
+private fun statusText(state: HomeUiState, userName: String): String = when (state) {
+    // With a name to call the user by, the idle screen says hello to them.
+    HomeUiState.Idle -> if (userName.isEmpty()) stringResource(R.string.home_tap_to_talk) else stringResource(R.string.home_tap_to_talk_named, userName)
     HomeUiState.Connecting -> stringResource(R.string.home_connecting)
     HomeUiState.Listening -> stringResource(R.string.home_listening)
     HomeUiState.Thinking -> stringResource(R.string.home_thinking)
