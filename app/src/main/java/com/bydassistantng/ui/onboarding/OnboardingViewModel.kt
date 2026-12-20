@@ -8,6 +8,8 @@ import com.bydassistantng.data.AssistantLanguage
 import com.bydassistantng.data.LiveService
 import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.data.SecureCredentials
+import com.bydassistantng.phone.PhoneLink
+import com.bydassistantng.phone.PhoneLinkState
 import com.bydassistantng.util.AppLanguage
 import com.bydassistantng.util.AppLanguageChoice
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +29,7 @@ class OnboardingViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val secureCredentials: SecureCredentials,
     private val preferencesRepository: PreferencesRepository,
+    private val phoneLinkController: PhoneLink,
 ) : ViewModel() {
     private val _appLanguage = MutableStateFlow(AppLanguage.choice(context))
     val appLanguage: StateFlow<AppLanguageChoice> = _appLanguage.asStateFlow()
@@ -58,6 +61,23 @@ class OnboardingViewModel @Inject constructor(
     /** Whether the chosen service's key is already saved: the key field may then be left empty to keep it. */
     val hasSavedKey: StateFlow<Boolean> = combine(_service, savedKeys) { service, saved -> service in saved }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** The pairing with a phone, while the key is being typed there instead of here. */
+    val phoneLink: StateFlow<PhoneLinkState> = phoneLinkController.state
+
+    /** Shows the code a phone scans to type the key of the service chosen on this step; it is saved as it arrives. */
+    fun startPhoneKey() = phoneLinkController.startKey(_service.value)
+
+    fun stopPhoneLink() = phoneLinkController.stop()
+
+    /** Looks again at which services have a key, after one may have come from the phone. */
+    fun refreshSavedKeys() {
+        viewModelScope.launch { savedKeys.value = LiveService.entries.filter { secureCredentials.hasApiKey(it) }.toSet() }
+    }
+
+    override fun onCleared() {
+        phoneLinkController.stop()
+    }
 
     /** Whether the head unit's auto-start screen was opened since the last update, as Settings shows it. */
     private val _autoStartVisited = MutableStateFlow(false)

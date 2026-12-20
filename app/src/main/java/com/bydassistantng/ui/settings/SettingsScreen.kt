@@ -69,7 +69,7 @@ private val SPLIT_FROM = 840.dp
 private val RAIL_WIDTH = 300.dp
 
 /**
- * The settings: a list of groups on the left (Assistant, Conversation, Memory, Sound, Car, App), each with a line on
+ * The settings: a list of groups on the left (Assistant, Conversation, Memory, Sound, Car, Install APK, App), each with a line on
  * how it stands now, and the chosen group's settings on the right; a search box over all of them. On a narrow screen
  * the list is a page of its own and each group opens as another, one step back from the list.
  *
@@ -129,6 +129,7 @@ fun SettingsScreen(
             SettingsCategory.CAR -> {
                 if ((needsAttention[cat] ?: 0) > 0) stringResource(R.string.status_needs_attention) else stringResource(R.string.status_all_set)
             }
+            SettingsCategory.INSTALL -> stringResource(R.string.status_install)
             SettingsCategory.APP ->
                 if (updateState is UpdateState.Available) {
                     stringResource(R.string.status_update_available)
@@ -175,6 +176,7 @@ fun SettingsScreen(
                     SettingsCategory.MEMORY -> MemoryPane(viewModel)
                     SettingsCategory.SOUND -> SoundPane(viewModel)
                     SettingsCategory.CAR -> CarPane(viewModel, wheelSetup, carVoice, selfStart)
+                    SettingsCategory.INSTALL -> InstallPane(viewModel)
                     SettingsCategory.APP -> AppPane(viewModel, onOpenUpdates, onOpenAbout, onOpenAppLog, onOpenCrashLog, onRunSetup)
                 }
             }
@@ -297,9 +299,18 @@ private fun CategoryItem(category: SettingsCategory, status: String, selected: B
     }
 }
 
-/** The search box of the top bar: a pill with a magnifier, and a cross once something is typed. */
+/**
+ * A search box: a pill with a magnifier, and a cross once something is typed. The top bar's looks through the settings;
+ * a page with a list of its own gives it its own [hint], and the [container] colour that shows on the page's card.
+ */
 @Composable
-private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    hint: String = stringResource(R.string.settings_search_hint),
+    container: Color = MaterialTheme.colorScheme.surfaceContainer,
+) {
     val colors = MaterialTheme.colorScheme
     BasicTextField(
         value = query,
@@ -310,12 +321,12 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
         modifier = modifier.height(48.dp),
         decorationBox = { inner ->
             Row(
-                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(colors.surfaceContainer).padding(horizontal = 14.dp),
+                modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(50)).background(container).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.onSurfaceVariant)
                 Box(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    if (query.isEmpty()) Text(stringResource(R.string.settings_search_hint), fontSize = 17.sp, color = colors.onSurfaceVariant)
+                    if (query.isEmpty()) Text(hint, fontSize = 17.sp, color = colors.onSurfaceVariant)
                     inner()
                 }
                 if (query.isNotEmpty()) {
@@ -336,6 +347,9 @@ private fun searchIndex(viewModel: SettingsViewModel, hasCarVoice: Boolean): Lis
     add(SettingsCategory.ASSISTANT, R.string.live_service_title)
     add(SettingsCategory.ASSISTANT, apiKeyTitle(service))
     if (service == LiveService.OPENROUTER) add(SettingsCategory.ASSISTANT, R.string.live_model_title)
+    add(SettingsCategory.INSTALL, R.string.install_title)
+    add(SettingsCategory.INSTALL, R.string.group_apps)
+    add(SettingsCategory.INSTALL, R.string.apps_uninstall_search)
     add(SettingsCategory.ASSISTANT, R.string.assistant_language_title)
     add(SettingsCategory.ASSISTANT, R.string.dialect_title)
     add(SettingsCategory.ASSISTANT, R.string.voice_title)

@@ -6,6 +6,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -13,7 +14,7 @@ import com.bydassistantng.R
 
 /**
  * The groups the settings are sorted into: one entry in the list on the left (or one page on a narrow screen),
- * each with the settings that belong together. Which one is open is kept by the screen's owner, so that coming
+ * each with the settings that belong together ([INSTALL] is the odd one: a thing to do, sending an app from a phone, not a setting). Which one is open is kept by the screen's owner, so that coming
  * back from the Updates or About screens finds the same group open.
  */
 enum class SettingsCategory(@StringRes val title: Int, @StringRes val summary: Int, val icon: ImageVector) {
@@ -22,6 +23,7 @@ enum class SettingsCategory(@StringRes val title: Int, @StringRes val summary: I
     MEMORY(R.string.settings_section_memory, R.string.cat_memory_desc, Icons.Outlined.Psychology),
     SOUND(R.string.cat_sound, R.string.cat_sound_desc, Icons.AutoMirrored.Outlined.VolumeUp),
     CAR(R.string.settings_section_car, R.string.cat_car_desc, Icons.Outlined.DirectionsCar),
+    INSTALL(R.string.settings_section_install, R.string.cat_install_desc, Icons.Outlined.InstallMobile),
     APP(R.string.settings_section_app, R.string.cat_app_desc, Icons.Outlined.Apps),
 }
 

@@ -46,7 +46,10 @@ import com.bydassistantng.greeting.GreetingCoordinator
 import com.bydassistantng.memory.AddOutcome
 import com.bydassistantng.memory.MemoryFact
 import com.bydassistantng.memory.MemoryLimits
+import com.bydassistantng.phone.PhoneLinkState
+import com.bydassistantng.phone.PhoneStep
 import com.bydassistantng.ui.ApiKeyLink
+import com.bydassistantng.ui.PhoneKeyDialog
 import com.bydassistantng.ui.AppAlertDialog
 import com.bydassistantng.ui.label
 import com.bydassistantng.util.DilinkAutoStart
@@ -82,6 +85,8 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
     var showDialectChoice by remember { mutableStateOf(false) }
     var showVoiceChoice by remember { mutableStateOf(false) }
     var showApiKey by remember { mutableStateOf(false) }
+    var showPhoneKey by remember { mutableStateOf(false) }
+    val phoneLink by viewModel.phoneLink.collectAsState()
 
     if (showLanguageChoice) {
         ChoiceDialog(
@@ -154,7 +159,26 @@ internal fun AssistantPane(viewModel: SettingsViewModel, selfStartOn: Boolean) {
             message = apiKeyMessage,
             onSave = { viewModel.updateApiKey(it) },
             onClear = { viewModel.clearApiKey() },
+            onPhone = {
+                showApiKey = false
+                viewModel.startPhoneKey()
+                showPhoneKey = true
+            },
             onDismiss = { showApiKey = false },
+        )
+    }
+    if (showPhoneKey) {
+        // The key is saved the moment it arrives: the row behind the dialog is told to look again.
+        val arrived = (phoneLink as? PhoneLinkState.Active)?.step == PhoneStep.KeySaved
+        LaunchedEffect(arrived) { if (arrived) viewModel.refresh() }
+        PhoneKeyDialog(
+            state = phoneLink,
+            onRetry = { viewModel.startPhoneKey() },
+            onDismiss = {
+                showPhoneKey = false
+                viewModel.stopPhoneLink()
+                viewModel.refresh()
+            },
         )
     }
 
@@ -664,6 +688,7 @@ private fun ApiKeyDialog(
     message: String?,
     onSave: (String) -> Unit,
     onClear: () -> Unit,
+    onPhone: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var input by remember { mutableStateOf("") }
@@ -685,6 +710,8 @@ private fun ApiKeyDialog(
                 )
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
                 ApiKeyLink(service, modifier = Modifier.padding(top = 8.dp))
+                // A long key is easier typed, or pasted, on a phone than on the car's keyboard.
+                TextButton(onClick = onPhone) { Text(stringResource(R.string.phone_enter_on_phone)) }
                 if (hasKey) {
                     TextButton(onClick = onClear) { Text(stringResource(R.string.action_clear)) }
                 }

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bydassistantng.R
+import com.bydassistantng.apps.CarApp
+import com.bydassistantng.apps.CarApps
 import com.bydassistantng.audio.EndOfSpeechWait
 import com.bydassistantng.audio.ExteriorSpeaker
 import com.bydassistantng.audio.ExteriorVolume
@@ -31,6 +33,8 @@ import com.bydassistantng.greeting.GreetingCoordinator
 import com.bydassistantng.memory.AddOutcome
 import com.bydassistantng.memory.MemoryFact
 import com.bydassistantng.memory.MemoryRepository
+import com.bydassistantng.phone.PhoneLink
+import com.bydassistantng.phone.PhoneLinkState
 import com.bydassistantng.navigation.CarLocation
 import com.bydassistantng.navigation.CarLocationResult
 import com.bydassistantng.navigation.FavoritePlace
@@ -59,6 +63,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Optional
 import javax.inject.Inject
@@ -75,6 +80,36 @@ sealed interface LiveModelsState {
     data class Failed(val message: String) : LiveModelsState
 }
 
+/** What the Install APK page shows of the apps on the car. */
+data class CarAppsState(
+    /** The list has not been read yet. */
+    val loading: Boolean = true,
+    val apps: List<CarApp> = emptyList(),
+    /** The package that is being uninstalled, if one is. */
+    val removing: String? = null,
+    /** The package that is being enabled on the passenger screen, if one is. */
+    val enabling: String? = null,
+    /** How the last thing asked of an app went, until the next one or until the page is opened again. */
+    val notice: CarAppsNotice? = null,
+    /** When the page was opened: an app installed or updated since is marked as new. */
+    val since: Long = Long.MAX_VALUE,
+) {
+    /** One thing at a time is asked of the apps. */
+    val busy: Boolean get() = removing != null || enabling != null
+}
+
+/** How what was asked of an app went, for the page to say in the app's language. */
+sealed interface CarAppsNotice {
+    val label: String
+
+    data class Removed(override val label: String) : CarAppsNotice
+    data class HandedOver(override val label: String) : CarAppsNotice
+    data class Failed(override val label: String, val reason: CarApps.Reason, val detail: String) : CarAppsNotice
+    data class OnPassengerScreen(override val label: String) : CarAppsNotice
+    data class NoPassengerScreen(override val label: String) : CarAppsNotice
+    data class PassengerFailed(override val label: String, val reason: CarApps.Reason, val detail: String) : CarAppsNotice
+}
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -87,6 +122,8 @@ class SettingsViewModel @Inject constructor(
     // The Car Link: where the car is, when the app may not ask Android itself (and vehicle control is on).
     private val carLink: ShellHelperVehicleController,
     private val openRouterCatalog: OpenRouterCatalog,
+    private val phoneLinkController: PhoneLink,
+    private val carAppsSource: CarApps,
     exteriorSpeaker: Optional<ExteriorSpeaker>,
     driveModes: Optional<DriveModeSwitch>,
 ) : ViewModel() {
@@ -452,6 +489,8 @@ class SettingsViewModel @Inject constructor(
 
     override fun onCleared() {
         WheelKeyService.cancelKeyCapture()
+        // The page for a phone is not left up behind a screen that is gone.
+        phoneLinkController.stop()
         super.onCleared()
     }
 
@@ -519,6 +558,71 @@ class SettingsViewModel @Inject constructor(
     fun setOpenRouterModel(model: LiveModel) {
         viewModelScope.launch { preferencesRepository.setOpenRouterModel(model.id, model.name) }
     }
+
+    /** The pairing with a phone, when one is on: for a key (the Assistant page) or for an APK (the Install page). */
+    val phoneLink: StateFlow<PhoneLinkState> = phoneLinkController.state
+
+    /** Shows the code a phone scans to type the key of the chosen service. */
+    fun startPhoneKey() = phoneLinkController.startKey(liveService.value)
+
+    /** Shows the code a phone scans to send an APK. */
+    fun startPhoneInstall() = phoneLinkController.startInstall()
+
+    fun stopPhoneLink() = phoneLinkController.stop()
+
+    /** Opens an app on the car, if it has a screen to open. */
+    fun openInstalledApp(packageName: String) {
+        carAppsSource.open(packageName)
+    }
+
+    private val _carApps = MutableStateFlow(CarAppsState())
+    /** The apps on the car, for the Install APK page. */
+    val carApps: StateFlow<CarAppsState> = _carApps.asStateFlow()
+
+    /** The Install APK page has been opened: the list is read, and what arrives from now on is marked as new. */
+    fun openCarApps() {
+        _carApps.update { it.copy(since = System.currentTimeMillis(), notice = null) }
+        refreshCarApps()
+    }
+
+    /** Reads the list again: after an install or an uninstall, and on coming back from the car's own installer. */
+    fun refreshCarApps() {
+        viewModelScope.launch {
+            val apps = carAppsSource.list()
+            _carApps.update { it.copy(loading = false, apps = apps) }
+        }
+    }
+
+    /** Uninstalls [app], one at a time, and says how that went in the state's notice. */
+    fun uninstallCarApp(app: CarApp) {
+        if (_carApps.value.busy) return
+        _carApps.update { it.copy(removing = app.packageName, notice = null) }
+        viewModelScope.launch {
+            val notice = when (val result = carAppsSource.uninstall(app.packageName)) {
+                CarApps.Removal.Removed -> CarAppsNotice.Removed(app.label)
+                CarApps.Removal.HandedOver -> CarAppsNotice.HandedOver(app.label)
+                is CarApps.Removal.Failed -> CarAppsNotice.Failed(app.label, result.reason, result.detail)
+            }
+            val apps = carAppsSource.list()
+            _carApps.update { it.copy(loading = false, apps = apps, removing = null, notice = notice) }
+        }
+    }
+
+    /** Enables [app] for the passenger screen's user, where the car has one, and says how that went in the state's notice. */
+    fun enableCarAppOnPassengerScreen(app: CarApp) {
+        if (_carApps.value.busy) return
+        _carApps.update { it.copy(enabling = app.packageName, notice = null) }
+        viewModelScope.launch {
+            val notice = when (val result = carAppsSource.enableOnPassengerScreen(app.packageName)) {
+                CarApps.Passenger.Enabled -> CarAppsNotice.OnPassengerScreen(app.label)
+                CarApps.Passenger.NoPassengerScreen -> CarAppsNotice.NoPassengerScreen(app.label)
+                is CarApps.Passenger.Failed -> CarAppsNotice.PassengerFailed(app.label, result.reason, result.detail)
+            }
+            _carApps.update { it.copy(enabling = null, notice = notice) }
+        }
+    }
+
+    suspend fun carAppIcon(packageName: String, sizePx: Int): android.graphics.Bitmap? = carAppsSource.icon(packageName, sizePx)
 
     init {
         // The key that counts is the chosen service's: looked at again whenever the service changes.

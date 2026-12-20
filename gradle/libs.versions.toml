@@ -12,6 +12,7 @@ composeBom = "2025.12.00"
 materialIconsExtended = "1.7.8"
 dadb = "2.0.0"
 okhttp = "5.4.0"
+zxing = "3.5.3"
 kotlinxSerializationJson = "1.11.0"
 hilt = "2.60.1"
 hiltNavigationCompose = "1.2.0"
@@ -36,6 +37,7 @@ androidx-compose-material-icons-extended = { module = "androidx.compose.material
 dadb = { module = "dev.mobile:dadb", version.ref = "dadb" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }

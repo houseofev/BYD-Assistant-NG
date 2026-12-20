@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Settings → Install APK can uninstall an app the user installed. Without ADB debugging that is asked of the car's own
+         uninstaller, which only listens to an app that holds this. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The standby service of "Start without BYD's switch". -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

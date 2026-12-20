@@ -61,7 +61,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.bydassistantng.R
 import com.bydassistantng.data.LiveService
+import com.bydassistantng.phone.PhoneLinkState
+import com.bydassistantng.phone.PhoneStep
 import com.bydassistantng.ui.ApiKeyLink
+import com.bydassistantng.ui.PhoneKeyDialog
 import com.bydassistantng.ui.AppAlertDialog
 import com.bydassistantng.ui.AppLanguageSelector
 import com.bydassistantng.ui.AssistantLanguageSelector
@@ -110,6 +113,22 @@ fun OnboardingScreen(
     val hasSavedKey by viewModel.hasSavedKey.collectAsState()
     val service by viewModel.service.collectAsState()
     val onOpenRouter = service == LiveService.OPENROUTER
+    val phoneLink by viewModel.phoneLink.collectAsState()
+    var showPhoneKey by remember { mutableStateOf(false) }
+    if (showPhoneKey) {
+        // A key from the phone is saved as it arrives, like one saved before: the step then counts as done.
+        val arrived = (phoneLink as? PhoneLinkState.Active)?.step == PhoneStep.KeySaved
+        LaunchedEffect(arrived) { if (arrived) viewModel.refreshSavedKeys() }
+        PhoneKeyDialog(
+            state = phoneLink,
+            onRetry = { viewModel.startPhoneKey() },
+            onDismiss = {
+                showPhoneKey = false
+                viewModel.stopPhoneLink()
+                viewModel.refreshSavedKeys()
+            },
+        )
+    }
     val autoStartVisited by viewModel.autoStartVisited.collectAsState()
     LaunchedEffect(Unit) { viewModel.load() }
 
@@ -364,6 +383,14 @@ fun OnboardingScreen(
                                             modifier = Modifier.padding(top = 10.dp),
                                         )
                                         ApiKeyLink(service, modifier = Modifier.padding(top = 12.dp))
+                                        // A long key is easier typed, or pasted, on a phone than on the car's keyboard.
+                                        SettingButton(
+                                            label = stringResource(R.string.phone_enter_on_phone),
+                                            onClick = {
+                                                viewModel.startPhoneKey()
+                                                showPhoneKey = true
+                                            },
+                                        )
                                         errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
                                     }
                                 }

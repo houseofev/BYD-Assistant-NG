@@ -100,6 +100,15 @@ through the exterior speaker or change the drive mode.
   can call functions, so they can operate the car. OpenRouter's live voice is in alpha and can change or stop working
   without notice; web search and the choice of voice are Gemini's (through OpenRouter only Google's models use the chosen
   voice). How it is put together: [architecture.md](docs/architecture.md#two-services).
+- **Enter the key from your phone**: on the key step of the setup and in *Settings → Assistant*, *Enter it on your phone*
+  shows a QR code. A phone on the same Wi-Fi as the car (the phone's hotspot counts) scans it, a page served by the car
+  opens, and the key typed or pasted there is saved on the car. The key does not cross the Wi-Fi as it was typed
+  ([SECURITY.md](SECURITY.md#the-pages-for-a-phone)).
+- **Install APK** (*Settings → Install APK*): the same way, a phone sends an APK file and the car installs it: by itself
+  when ADB debugging is on, through the car's own installer otherwise. The page is only up while its code is on the
+  screen. The same page of the settings lists the apps on the car, to open them and to uninstall the ones you installed;
+  the phone's page shows them too, as a wall of tiles, with the same uninstall. An app you installed can also be enabled
+  on the passenger screen, on a car that has one.
 
 ### Experimental features (off by default)
 

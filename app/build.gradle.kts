@@ -190,6 +190,8 @@ dependencies {
     implementation(libs.dadb)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.okhttp)
+    // The QR code a phone scans to reach the car's page (the encoder only: nothing here reads one).
+    implementation(libs.zxing.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore.preferences)
 

@@ -30,6 +30,6 @@ class SettingsCategoryTest {
         val groups = SettingsCategory.entries
         assertEquals(groups.size, groups.map { it.title }.toSet().size)
         assertEquals(groups.size, groups.map { it.summary }.toSet().size)
-        assertEquals(6, groups.size)
+        assertEquals(7, groups.size)
     }
 }

@@ -16,9 +16,10 @@ A short tour for contributors. For the vehicle side, see [byd-internals](byd-int
 | `audio/` | Microphone and speaker I/O, end-of-speech detection, talk-over detection, and the headrest route (the headrest sound put on Interactive for a conversation), the exterior speaker (its switch helper, the navi-stream track and the synthesised sound effects), plus the voice channel (replies on the car's voice stream, the music dip, and the cabin-noise monitor that sets the reply's volume) |
 | `vehicle/` | The command registry, the safety gate, the helper process, the read-only queries such as tyre pressure, and drive-mode switching (see byd-internals) |
 | `memory/` | Short-term and long-term memory: the stores, the prompt text built from them, and the `remember` / `forget_memory` tools |
-| `apps/`, `media/`, `navigation/` | The non-vehicle tools: open an app, close an app you installed, media keys, navigation |
+| `apps/`, `media/`, `navigation/` | The non-vehicle tools: open an app, close an app you installed, media keys, navigation. Also `CarApps`: the apps of the Install APK page of the settings, with the uninstall and the passenger-screen switch |
 | `passenger/` | The passenger screen: the tool, the helper command that runs it as the shell user, and the parsing of what the system reports (apps, backlight, brightness) |
 | `cluster/` | Experimental: the tool, helper command, parsing and the availability check for putting an app on the instrument cluster |
+| `phone/` | The pairing with a phone: the page the car serves for typing an API key or sending an APK (`PhoneLink`, `PhoneLinkSession`, `PhonePages`), the few lines of HTTP under it (`LanHttpServer`), what keeps a key unreadable on the Wi-Fi (`OneTimePad`), the QR code (`QrCode`) and the install (`PhoneApkInstaller`) |
 | `ui/` | The screens: home, the first-time setup (`OnboardingScreen`: a list of steps beside the current one, with Back/Skip/Next; the microphone and the Gemini key are required, the rest can be skipped), settings, about (Jetpack Compose). `ui/theme` is the one palette for the whole app; the settings are a list of groups (`SettingsCategory`) with the chosen group's page beside it (`SettingsScreen`, with one pane per group in `SettingsPanes*`) and a search over all of them; `ui/settings/SettingsComponents` holds the card/row/switch/stepper/dialog pieces those pages are built from; `ui/TapSound` gives Compose taps the system tap sound |
 | `util/AppLanguage` | In-app language and layout direction |
 
@@ -70,6 +71,39 @@ is dealt with:
 The events in `OpenRouterRealtimeTest` are what real sessions sent; `OpenRouterLiveClientTest` runs the socket code against a
 server on the build machine; `OpenRouterLiveSmokeTest` holds a real conversation through OpenRouter and is skipped unless
 `OPENROUTER_API_KEY` is set (it spends a cent or two of the key's credit).
+
+## A phone on the same Wi-Fi
+
+A key of 40 to 70 characters is slow to type on a head unit, and an APK cannot be typed at all. So for those two things the
+car serves a page to a phone: `PhoneLink` puts up `LanHttpServer` (one request for each connection, a body only with a
+length, nothing else) with a `PhoneLinkSession` that decides who may ask what, and the screen shows the page's address as a
+QR code (`QrCode`, drawn by `QrImage`). The page itself is one file from `PhonePages`, in the app's language. It is up only
+while its code is shown: the key dialog (setup and *Settings → Assistant*) and the *Install APK* page of the settings start it
+and stop it.
+
+- The page is at the car's address and a port of its own (`PhoneLink`: 8765 and 8766 for the two keys, 8767 for APKs, a
+  free one when that is taken), with nothing after it, so the address can be typed. What a request needs is the session's
+  six-digit code, in a header: the page has it from the fragment of the scanned address, or asks for it when the address was
+  typed. A request also has to come from a local address and from the first device that came with the code, and five wrong
+  codes end the session. All of that is in `PhoneLinkSession.handle`, which knows no sockets and no Android, so it is tested
+  as it is.
+- A key is combined on the phone with a pad that only the QR code carries, in the address's fragment (`OneTimePad`): the page
+  is plain HTTP, and the key is not to cross the Wi-Fi as typed. The car undoes it and saves the key as the chosen service's.
+- An APK is written to the app's storage, checked to be a package, and installed by `PhoneApkInstaller`: sent down the
+  loopback ADB connection into the system's installer for the main user (`-r --user 0`), or handed to the car's own installer
+  when there is no such connection. The app sends the file itself rather than naming it to the shell, because the shell may
+  not read an app's folder on every Android (it may not on an Android 11 emulator). The page asks `status` once a second
+  and shows how it ended.
+
+- The same page of the settings, and the phone's page behind a button, list the apps on the car (`CarApps`: those with a
+  launcher icon, which the manifest already lets the app see). An app the user installed can be uninstalled (`pm uninstall`
+  over ADB, else the car's uninstaller) or enabled for the passenger screen's user (`pm install-existing --user 999`, read
+  back with `pm list packages --user 999`, because the request says "installed" also when the car refused it). `CarApps`
+  looks the package up again and refuses a system app or this app, whoever asks. On the phone the apps are tiles in a
+  sheet over the page; their icons are fetched by the script with the code and shown from memory, since a picture named
+  in the page could not send the code.
+
+What a stranger on the network can and cannot do is written out in [SECURITY.md](../SECURITY.md#the-pages-for-a-phone).
 
 ## Talking over the assistant
 

@@ -99,6 +99,49 @@ navigation app to be there; the drive mode's second route asks only that the car
 confirmed on a single vehicle, and the second drive mode route on none yet; another model may number the same names
 differently, which is what that check is for.
 
+## The pages for a phone
+
+Two things can be done from a phone on the same Wi-Fi as the car: typing an API key (*Enter it on your phone*, in the setup
+and in *Settings → Assistant*) and sending an APK to install (*Settings → Install APK*). For either, the app serves one small
+page from the car and shows its address as a QR code. This is the one place the app listens on the network, so here is
+exactly what it does:
+
+- **Only while the code is on the screen.** The page is put up when its code is shown and taken down when the dialog or the
+  page of settings is left, when *Stop* is pressed, a minute after a key has arrived, or after 10 minutes (a key) or 30 (APKs)
+  of nobody using it. Nothing listens the rest of the time.
+- **A plain address, and a code to use it.** The page's address is the car's address and a port, with nothing after it:
+  8765 for a Gemini key, 8766 for an OpenRouter key, 8767 for APKs (another port if something else on the head unit has that
+  one). What lets a phone in is a six-digit code made for that one showing. The QR code carries it in the part of the
+  address after `#`, which a browser does not send and the page takes out of the address bar; the *Install APK* screen also
+  shows it, for a phone whose owner typed the address by hand, and the page then asks for it. The page itself holds only its
+  words and is given to any device on the local network, but everything it can do (send a key, send an APK, list the apps
+  on the car, uninstall one, enable one on the passenger screen, ask how things stand) is refused without the code. Requests from an address that is not on a local network are answered as if nothing
+  were there, code or not.
+- **Five wrong codes and the page is gone.** The page is taken down after five wrong codes, and a new code is made only when
+  it is shown again on the car, so the six digits cannot be found by trying them.
+- **Only the first device.** The first phone to come with the code has the page; any other device is refused from then on,
+  so a code overheard on the network is of no use once the phone in the car has used it.
+- **The key is not sent as typed.** The page is plain HTTP (a phone will not take a certificate from a car), so the app does
+  not rely on it for secrecy: the QR code also carries 126 random bytes in the part of the address after `#`, which a browser
+  never sends, and the page combines the key with them before posting it. Someone listening on the Wi-Fi sees neither the key
+  nor those bytes. The code and the pad are made anew for every showing and are not written to the log.
+- **An APK is installed as it arrives**, with no second confirmation on the car: scanning the code on the car's own screen is
+  the confirmation. With ADB debugging on it is installed over the loopback connection for the main user (an install with `-r --user 0`);
+  without it the car's own installer is opened and asks. An APK of this app itself is treated as an update of it.
+- **The apps on the car can be listed, uninstalled, and enabled on the passenger screen.** *Settings → Install APK* lists
+  the apps that have an icon; the phone's page, with the code, lists the same ones. From either, an app can be uninstalled
+  (`pm uninstall` over the loopback ADB connection; without ADB the car's own uninstaller is opened and asks) or enabled for
+  the passenger screen's Android user (`pm install-existing --user 999`, over ADB only, and counted as done only once that
+  user is seen to have the app). Both are refused for anything but an app you installed: never an app that came with the
+  car, never this app. What the phone sends is only a package's name; it is looked up among the installed apps and has to
+  have the shape of a package name before it goes into a command. The phone's page asks once more before it sends an
+  uninstall, and so does the car's screen.
+
+What this does **not** protect against: someone on the same Wi-Fi who can change traffic rather than only read it (plain
+HTTP cannot prevent that), someone there who sends five wrong codes to make the page go away (show the code again), and an
+app you chose to install. An app on the head unit can do whatever the car lets it, so
+install only what you trust, and prefer the phone's own hotspot to a shared network when using either page.
+
 ## Data
 
 - **Voice** is streamed to Google's Gemini API over TLS and is not stored by the app. With *Web search* on, your
