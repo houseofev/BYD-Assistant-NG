@@ -111,7 +111,9 @@ fun SettingsScreen(
         put(SettingsCategory.ASSISTANT, if (hasApiKey) 0 else 1)
         put(
             SettingsCategory.CAR,
-            (if (wheelSetup.enabled) 0 else 1) + (if (DilinkAutoStart.isDilink() && !autoStartConfirmed && !selfStart.on) 1 else 0),
+            (if (wheelSetup.enabled) 0 else 1) + (if (DilinkAutoStart.isDilink() && !autoStartConfirmed && !selfStart.on) 1 else 0) +
+                // BYD's assistant still on beside the wheel button.
+                (if (wheelSetup.enabled && carVoice.state == CarVoiceAssistant.State.ON) 1 else 0),
         )
         put(SettingsCategory.APP, if (updateState is UpdateState.Available) 1 else 0)
     }
@@ -387,6 +389,7 @@ private fun searchIndex(viewModel: SettingsViewModel, hasCarVoice: Boolean): Lis
     if (DilinkAutoStart.isDilink()) add(SettingsCategory.CAR, R.string.self_start_title)
     if (viewModel.exteriorSpeakerSupported) add(SettingsCategory.CAR, R.string.advanced_exterior_enable_title)
     if (viewModel.exteriorSpeakerSupported) add(SettingsCategory.CAR, R.string.advanced_live_title)
+    if (viewModel.exteriorSpeakerSupported) add(SettingsCategory.CAR, R.string.live_limit_title)
     if (viewModel.driveModesSupported) add(SettingsCategory.CAR, R.string.advanced_drive_modes_title)
     if (viewModel.clusterSupported) add(SettingsCategory.CAR, R.string.advanced_cluster_enable_title)
     add(SettingsCategory.APP, R.string.app_language_title)

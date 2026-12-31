@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bydassistantng.R
+import com.bydassistantng.audio.BroadcastTimeLimit
 import com.bydassistantng.audio.ExteriorVolume
 import com.bydassistantng.navigation.CarLocation
 import com.bydassistantng.navigation.FavoritePlace
@@ -71,6 +72,7 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
     val exteriorEnabled by viewModel.exteriorSpeakerEnabled.collectAsState()
     val exteriorVolume by viewModel.exteriorVolume.collectAsState()
     val liveEnabled by viewModel.liveBroadcastEnabled.collectAsState()
+    val liveLimit by viewModel.liveBroadcastLimit.collectAsState()
     val driveModesEnabled by viewModel.driveModesEnabled.collectAsState()
     val clusterEnabled by viewModel.clusterScreenEnabled.collectAsState()
     val clusterKeepMapsDisabled by viewModel.clusterKeepMapsDisabled.collectAsState()
@@ -78,10 +80,10 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
     val navigationAppName = remember(navigationApp) { if (navigationApp.isEmpty()) "" else viewModel.navigationAppName(navigationApp) }
     val automaticLabel = stringResource(R.string.navigation_app_automatic)
     val autoStartConfirmed = autoStartConfirmed(viewModel)
-    var showCarVoiceConfirm by remember { mutableStateOf(false) }
     var confirmSelfStart by remember { mutableStateOf(false) }
     var showVehicleControlWarning by remember { mutableStateOf(false) }
     var showVolumeChoice by remember { mutableStateOf(false) }
+    var showLimitChoice by remember { mutableStateOf(false) }
     var showNavigationChoice by remember { mutableStateOf(false) }
     val favoritePlaces by viewModel.favoritePlaces.collectAsState()
     val carLocating by viewModel.carLocating.collectAsState()
@@ -100,20 +102,6 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
     var confirmDriveModes by remember { mutableStateOf(false) }
     var confirmCluster by remember { mutableStateOf(false) }
 
-    if (showCarVoiceConfirm) {
-        AppAlertDialog(
-            onDismissRequest = { showCarVoiceConfirm = false },
-            title = { Text(stringResource(R.string.car_voice_confirm_title)) },
-            text = { Text(stringResource(R.string.car_voice_confirm_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showCarVoiceConfirm = false
-                    carVoice.set(on = false)
-                }) { Text(stringResource(R.string.car_voice_turn_off)) }
-            },
-            dismissButton = { TextButton(onClick = { showCarVoiceConfirm = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
-    }
     if (showVehicleControlWarning) {
         AppAlertDialog(
             onDismissRequest = { showVehicleControlWarning = false },
@@ -138,6 +126,18 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
                 showVolumeChoice = false
             },
             onDismiss = { showVolumeChoice = false },
+        )
+    }
+    if (showLimitChoice) {
+        ChoiceDialog(
+            title = stringResource(R.string.live_limit_title),
+            options = BroadcastTimeLimit.entries.map { ChoiceOption(it.word, it.label()) },
+            selectedKey = liveLimit.word,
+            onSelect = { key ->
+                BroadcastTimeLimit.from(key)?.let { viewModel.setLiveBroadcastLimit(it) }
+                showLimitChoice = false
+            },
+            onDismiss = { showLimitChoice = false },
         )
     }
     if (showNavigationChoice) {
@@ -232,8 +232,21 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
     // Only meaningful on BYD DiLink firmware, whose own whitelist decides whether this app may start itself after a
     // reboot — see DilinkAutoStart.
     val showAutoStart = DilinkAutoStart.isDilink()
+    val carVoiceOn = carVoice.state == CarVoiceAssistant.State.ON
+    // BYD's assistant left on beside the wheel button: said first, with the way to switch it off. Not tied to the key code:
+    // some units report the same mic button as another one.
+    val nudgeBydOff = carVoiceOn && wheelSetup.enabled
 
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        if (nudgeBydOff) {
+            // A failed switch-off says so here too: the row that shows it is further down, usually off screen.
+            val failure = if (carVoice.failed) " " + stringResource(R.string.car_voice_failed) else ""
+            NoticeBanner(
+                text = stringResource(R.string.car_voice_banner) + failure,
+                actionLabel = stringResource(if (carVoice.busy) R.string.car_voice_working else R.string.car_voice_turn_off),
+                onAction = { carVoice.set(on = false) },
+            )
+        }
         if (showAutoStart && !autoStartConfirmed && !selfStart.on) {
             NoticeBanner(
                 text = stringResource(R.string.autostart_notice),
@@ -291,6 +304,7 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
         SettingsSection(stringResource(R.string.wheel_title)) {
             row {
                 val subtitle = when {
+                    !wheelSetup.enabled && carVoiceOn && wheelSetup.switchesCarAssistantOff -> stringResource(R.string.wheel_off) + " " + stringResource(R.string.car_voice_also_off)
                     !wheelSetup.enabled -> stringResource(R.string.wheel_off)
                     capturingKey -> stringResource(R.string.wheel_press_now)
                     else -> stringResource(R.string.wheel_on, WheelKeys.describe(context, triggerKeyCode))
@@ -304,7 +318,8 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
                                 label = stringResource(if (wheelSetup.busy) R.string.wheel_turning_on else R.string.wheel_turn_on),
                                 primary = true,
                                 enabled = !wheelSetup.busy,
-                                onClick = { wheelSetup.enable() },
+                                // The button is for this app: BYD's assistant, which answers it too, goes off with it.
+                                onClick = { wheelSetup.enable { if (wheelSetup.switchesCarAssistantOff && carVoice.state == CarVoiceAssistant.State.ON) carVoice.set(on = false) } },
                             )
                         }
                     } else {
@@ -347,10 +362,11 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
             // switch it off here (and back on). Shown only on a unit that has it.
             if (carVoice.state != CarVoiceAssistant.State.ABSENT) {
                 row {
-                    val on = carVoice.state == CarVoiceAssistant.State.ON
+                    val on = carVoiceOn
                     SettingRow(
                         title = stringResource(R.string.car_voice_title),
                         subtitle = stringResource(if (on) R.string.car_voice_on else R.string.car_voice_off),
+                        attention = nudgeBydOff,
                         trailing = {
                             SettingButton(
                                 label = stringResource(
@@ -362,10 +378,13 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
                                 ),
                                 primary = on,
                                 enabled = !carVoice.busy,
-                                onClick = { if (on) showCarVoiceConfirm = true else carVoice.set(on = true) },
+                                onClick = { carVoice.set(on = !on) },
                             )
                         },
                         below = {
+                            if (carVoice.busy) {
+                                Text(stringResource(R.string.wheel_waiting_for_prompt), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             if (carVoice.failed) {
                                 Text(stringResource(R.string.car_voice_failed), fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
                             }
@@ -437,6 +456,17 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
                                 checked = liveEnabled,
                                 onCheckedChange = { on -> if (on) confirmLive = true else viewModel.setLiveBroadcastEnabled(false) },
                             )
+                        }
+                        // How long a broadcast may go on before it stops by itself: only of use while the broadcast is on.
+                        if (liveEnabled) {
+                            row(nested = true) {
+                                ChoiceSetting(
+                                    title = stringResource(R.string.live_limit_title),
+                                    subtitle = stringResource(R.string.live_limit_desc),
+                                    value = liveLimit.label(),
+                                    onClick = { showLimitChoice = true },
+                                )
+                            }
                         }
                         row(nested = true) {
                             ChoiceSetting(
@@ -677,6 +707,17 @@ internal fun updateStatusLine(state: UpdateState, installedVersion: String): Str
     is UpdateState.AwaitingSystemInstaller -> stringResource(R.string.updates_status_installing, state.release.version.toString())
     is UpdateState.Failed -> stringResource(R.string.updates_status_failed)
 }
+
+@Composable
+private fun BroadcastTimeLimit.label(): String = stringResource(
+    when (this) {
+        BroadcastTimeLimit.ONE_MINUTE -> R.string.live_limit_1m
+        BroadcastTimeLimit.TWO_MINUTES -> R.string.live_limit_2m
+        BroadcastTimeLimit.FIVE_MINUTES -> R.string.live_limit_5m
+        BroadcastTimeLimit.TEN_MINUTES -> R.string.live_limit_10m
+        BroadcastTimeLimit.THIRTY_MINUTES -> R.string.live_limit_30m
+    },
+)
 
 @Composable
 private fun ExteriorVolume.label(): String = stringResource(

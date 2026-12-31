@@ -63,7 +63,7 @@
     <string name="live_choice_music_paused">Paused</string>
     <string name="live_choice_music_outside">Outside</string>
     <string name="live_choice_music_inside">Inside</string>
-    <string name="live_stopped_time">The live broadcast stopped after a minute</string>
+    <string name="live_stopped_time">The live broadcast reached its time limit</string>
     <string name="banner_play_sound_outside">Playing a sound outside the car</string>
     <string name="banner_drive_mode">Drive mode: %1$s</string>
     <string name="banner_remember">Remembering that</string>
@@ -147,13 +147,16 @@
     <string name="wheel_use_different">Use a different button</string>
     <string name="wheel_back_to_mic">Back to the mic button</string>
     <string name="car_voice_title">BYD voice assistant</string>
-    <string name="car_voice_on">On. It also answers the steering-wheel mic button, so both assistants can start at once. Turn it off to leave the button to this app.</string>
+    <string name="car_voice_on">On. It also answers the steering-wheel mic button, so both assistants can start at once. Turn it off for the best experience: BYD\'s voice commands stop while it is off, and nothing is uninstalled.</string>
+    <string name="car_voice_also_off">Turning it on also switches off BYD\'s assistant.</string>
+    <string name="car_voice_banner">BYD\'s voice assistant is still on and answers the steering-wheel mic button. Turn it off for the best experience.</string>
+    <string name="car_voice_keep">Keep BYD\'s assistant</string>
+    <string name="car_voice_summary_on">Still on: it answers the steering-wheel mic button.</string>
     <string name="car_voice_off">Off. The steering-wheel mic button is left to this app. You can turn it back on here.</string>
+    <string name="car_voice_off_setup">Off. The steering-wheel mic button is left to this app. You can turn it back on from Settings.</string>
     <string name="car_voice_turn_off">Turn off</string>
     <string name="car_voice_turn_on">Turn back on</string>
     <string name="car_voice_working">Working…</string>
-    <string name="car_voice_confirm_title">Turn off BYD\'s voice assistant?</string>
-    <string name="car_voice_confirm_body">This switches off the car\'s own voice assistant, so it no longer answers the steering-wheel mic button. Its own voice commands stop working too, until you turn it back on here. Nothing is uninstalled.</string>
     <string name="car_voice_failed">Couldn\'t change it. That needs ADB debugging switched on for this head unit.</string>
     <string name="wheel_conflict_note">If another app (a button mapper, for instance) already uses this button, remove its mapping there — both would otherwise react.</string>
     <string name="wheel_failure_hint">Couldn\'t turn it on automatically — that needs ADB debugging switched on for this head unit, and Allow tapped on the car\'s \"Allow USB debugging?\" prompt. Or, once from a computer: adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS, then try again.</string>
@@ -293,6 +296,13 @@
     <string name="advanced_exterior_enable_desc">Lets the assistant speak and play sounds through the car\'s exterior speaker, so people outside hear it. Off by default.</string>
     <string name="advanced_live_title">Live microphone broadcast</string>
     <string name="advanced_live_desc">Hold the microphone button on the steering wheel for 1 second to speak through the exterior speaker, so people outside hear you live. Press it again to stop. Off by default.</string>
+    <string name="live_limit_title">Live broadcast time limit</string>
+    <string name="live_limit_desc">How long a live broadcast can go on before it stops by itself. You can always end it sooner by pressing the microphone button again.</string>
+    <string name="live_limit_1m">1 minute</string>
+    <string name="live_limit_2m">2 minutes</string>
+    <string name="live_limit_5m">5 minutes</string>
+    <string name="live_limit_10m">10 minutes</string>
+    <string name="live_limit_30m">30 minutes</string>
     <string name="advanced_drive_modes_title">Drive mode switching</string>
     <string name="advanced_drive_modes_desc">Lets the assistant change the car\'s drive mode (snow, sand, mud, mountain, rock, auto, eco, sport) when you ask. The car still decides whether it accepts. Off by default.</string>
     <string name="advanced_drive_modes_desc_basic">Lets the assistant ask the car for a drive mode (eco, normal, sport, snow, mud, sand) when you ask. The car still decides whether it accepts, and which of them it has. Off by default.</string>
@@ -330,7 +340,7 @@
     <string name="advanced_exterior_confirm_title">Enable the exterior speaker?</string>
     <string name="advanced_exterior_confirm_body">This is an experimental feature. It sends the assistant\'s voice and sounds out of the car, which can startle or disturb people nearby, and it works through a car function this app was not made for. It has only been tried on one car model and may stop working after a car software update. You use it entirely at your own risk and remain responsible for how and where it is used.</string>
     <string name="advanced_live_confirm_title">Enable the live microphone broadcast?</string>
-    <string name="advanced_live_confirm_body">This is an experimental feature. While it is on, everything said in the car is played live through the exterior speaker, so people outside can hear your conversations, until you press the button again (it also stops by itself after a minute). It can startle or disturb people nearby, and if it is too loud the microphone can pick up the sound and make it squeal. It works through a car function this app was not made for, has only been tried on one car model and may stop working after a car software update. You use it entirely at your own risk and remain responsible for how and where it is used.</string>
+    <string name="advanced_live_confirm_body">This is an experimental feature. While it is on, everything said in the car is played live through the exterior speaker, so people outside can hear your conversations, until you press the button again (it also stops by itself when its time limit is reached, a minute unless you choose longer). It can startle or disturb people nearby, and if it is too loud the microphone can pick up the sound and make it squeal. It works through a car function this app was not made for, has only been tried on one car model and may stop working after a car software update. You use it entirely at your own risk and remain responsible for how and where it is used.</string>
     <string name="advanced_drive_modes_confirm_title">Enable drive mode switching?</string>
     <string name="advanced_drive_modes_confirm_body">This is an experimental feature. Changing the drive mode changes how the car delivers power, handles and brakes, and it works through a car function this app was not made for. It has only been tried on one car model; it may not work, or may stop working after a car software update. Only use it when it is safe to do so. You use it entirely at your own risk and remain responsible for the safe operation of your car.</string>
     <string name="advanced_exterior_title">Exterior speaker volume</string>
@@ -502,9 +512,9 @@
     <!-- "Start without BYD's switch" -->
     <string name="self_start_section">Or without changing that switch</string>
     <string name="self_start_title">Start without BYD\'s switch</string>
-    <string name="self_start_desc">The assistant starts after a restart, after an update and each time the car is switched on, even while the auto-start screen blocks it.</string>
+    <string name="self_start_desc">The assistant starts after a restart, after an update and each time the car is switched on, even while the auto-start screen blocks it. It also comes back a few seconds after it is force-closed, for example from the app switcher.</string>
     <string name="self_start_confirm_title">Start without BYD\'s switch?</string>
-    <string name="self_start_confirm_body">The app adds a second accessibility service, which reads nothing from the screen, leaves a small helper running on the head unit over ADB, and exempts itself from battery saving so that Android lets it start. The helper only waits for the car to be switched on, then starts the app. You can turn this off in Settings at any time.</string>
+    <string name="self_start_confirm_body">The app adds a second accessibility service, which reads nothing from the screen, leaves a small helper running on the head unit over ADB, and exempts itself from battery saving so that Android lets it start. The helper only waits for the car to be switched on, or for the app to be force-closed (from the app switcher, for example), then starts the app. You can turn this off in Settings at any time.</string>
     <string name="self_start_failed">Couldn\'t turn it on. It needs ADB debugging switched on for this head unit, and Allow tapped on the car\'s \"Allow USB debugging?\" prompt.</string>
     <string name="self_start_not_needed">Not needed while “Start without BYD\'s switch” is on.</string>
     <string name="setup_sum_self_start">Starts without BYD\'s switch.</string>

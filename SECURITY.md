@@ -16,7 +16,8 @@ library, using a key pair it creates in its private storage) and starts a small 
 connection the app runs a short, fixed list of commands: `pm grant <this app> android.permission.WRITE_SECURE_SETTINGS`;
 the helper (`app_process … VehicleShellHelper --serve`); when you ask it to close an app, `pidof` and `am force-stop`
 for that one app, and only if you installed it (never the car's own apps or itself); `pm disable-user` and `pm enable`
-for BYD's own voice assistant, and only when you press its button in Settings; and, to start a track in a music or
+for BYD's own voice assistant, when you press its button (in the setup or Settings), or turn on the wheel button,
+which switches it off; and, to start a track in a music or
 video app, reading that app's screen and tapping it. Installing an update is described below. The helper accepts
 one `<commandId> <value>` line at a time and **re-validates it** against the command registry: unknown or blocked commands and out-of-range values are
 refused in the helper itself, whatever the app sent.
@@ -49,7 +50,8 @@ steering-wheel key and passes every other key through. It also draws a small non
 - a helper process of the ADB shell (`app_process … PowerWatch`) that keeps running until the head unit restarts or the
   option is switched off. Once a second it reads the car's power level from `autoservice`; it writes nothing to the car.
   When the car is switched on it checks that the service is still listed (`settings get`) and asks the app to start
-  (`content call`);
+  (`content call`). While the car is on it also looks every few seconds for the app's process (`pidof`) and, if it is gone
+  along with its entry, as after a force-stop from the app switcher, asks it to start again;
 - an exported content provider that the helper calls. It holds no data, and answers only the shell user (uid 2000), checked
   in the code; any other app is refused.
 
@@ -68,7 +70,7 @@ the shell user, which the vehicle services accept for **every** device, so these
 safeguards. A modified build, or any other program using the same ADB access, is not bound by them.
 
 **There are three deliberate, narrow exceptions**, all experimental and all **off until the user switches them on**
-(Settings → Advanced → Experimental features, each behind a confirmation):
+(Settings → Car → Experimental features, each behind a confirmation):
 
 - *The exterior speaker switch*: the car's feature that sends audio to the exterior speaker (two of them, one for the
   navigation stream and one in the audio group for the music output, which the live broadcast uses), the values `0` and
@@ -79,8 +81,9 @@ safeguards. A modified build, or any other program using the same ADB access, is
   switch is used, with its own opt-in under the exterior speaker's, by the *live microphone broadcast*: while it is on,
   what the cabin microphone hears is played out of the exterior speaker, nothing is recorded and nothing leaves the car
   over a network. It starts only by holding the steering-wheel microphone button for a second, ends with the next press
-  and after 55 seconds, and the same helper switches the route off if the app stops sending its heartbeat. Anyone in earshot outside hears what
-  is said in the cabin while it is on.
+  and when its time limit is up (a minute unless the user chooses longer, at most 30 minutes), and the same helper switches
+  the route off if the app stops sending its heartbeat, or once the route has been on for the limit and a few seconds more
+  (never longer than 31 minutes, whatever the app asks). Anyone in earshot outside hears what is said in the cabin while it is on.
 - *The drive-mode request*: one feature id in the setting device, with the mode numbers the car's own screen sends
   (Normal, Eco, Sport, Snow, Sand, Mud, Mountain, Rock, Auto and exit; never wade, warp, custom or traction), only
   below 80 km/h, followed by a read-back of what the car did. A car whose table does not name that feature has a second,

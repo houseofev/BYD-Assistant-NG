@@ -62,7 +62,7 @@
     <string name="live_choice_music_paused">Pauza</string>
     <string name="live_choice_music_outside">Na zewnątrz</string>
     <string name="live_choice_music_inside">Wewnątrz</string>
-    <string name="live_stopped_time">Transmisja na żywo zatrzymała się po minucie</string>
+    <string name="live_stopped_time">Transmisja na żywo osiągnęła limit czasu</string>
     <string name="banner_play_sound_outside">Odtwarzam dźwięk na zewnątrz samochodu</string>
     <string name="banner_drive_mode">Tryb jazdy: %1$s</string>
     <string name="banner_remember">Zapamiętuję to</string>
@@ -146,13 +146,16 @@
     <string name="wheel_use_different">Użyj innego przycisku</string>
     <string name="wheel_back_to_mic">Wróć do przycisku mikrofonu</string>
     <string name="car_voice_title">Asystent głosowy BYD</string>
-    <string name="car_voice_on">Włączony. Reaguje też na przycisk mikrofonu na kierownicy, więc oba asystenty mogą uruchomić się naraz. Wyłącz go, aby zostawić przycisk tej aplikacji.</string>
+    <string name="car_voice_on">Włączony. Reaguje też na przycisk mikrofonu na kierownicy, więc oba asystenty mogą uruchomić się naraz. Wyłącz go, aby działało najlepiej: polecenia głosowe BYD nie działają, gdy jest wyłączony, i nic nie zostanie odinstalowane.</string>
+    <string name="car_voice_also_off">Włączenie go wyłącza też asystenta BYD.</string>
+    <string name="car_voice_banner">Asystent głosowy BYD nadal jest włączony i reaguje na przycisk mikrofonu na kierownicy. Wyłącz go, aby działało najlepiej.</string>
+    <string name="car_voice_keep">Zostaw asystenta BYD</string>
+    <string name="car_voice_summary_on">Nadal włączony: reaguje na przycisk mikrofonu na kierownicy.</string>
     <string name="car_voice_off">Wyłączony. Przycisk mikrofonu na kierownicy należy do tej aplikacji. Tutaj możesz go włączyć z powrotem.</string>
+    <string name="car_voice_off_setup">Wyłączony. Przycisk mikrofonu na kierownicy należy do tej aplikacji. Możesz go włączyć z powrotem w Ustawieniach.</string>
     <string name="car_voice_turn_off">Wyłącz</string>
     <string name="car_voice_turn_on">Włącz z powrotem</string>
     <string name="car_voice_working">Trwa zmiana…</string>
-    <string name="car_voice_confirm_title">Wyłączyć asystenta głosowego BYD?</string>
-    <string name="car_voice_confirm_body">To wyłączy własnego asystenta głosowego samochodu, więc przestanie on reagować na przycisk mikrofonu na kierownicy. Jego polecenia głosowe też przestaną działać, dopóki nie włączysz go tutaj z powrotem. Nic nie zostanie odinstalowane.</string>
     <string name="car_voice_failed">Nie udało się zmienić. Wymaga to włączonego debugowania ADB w tej jednostce głównej.</string>
     <string name="wheel_conflict_note">Jeśli ten przycisk jest już używany przez inną aplikację (na przykład do mapowania przycisków), usuń tam jego przypisanie — w przeciwnym razie zareagują obie.</string>
     <string name="wheel_failure_hint">Nie udało się włączyć automatycznie — wymaga to włączonego debugowania ADB w tej jednostce głównej oraz dotknięcia Zezwól w komunikacie samochodu „Zezwolić na debugowanie USB?”. Albo jednorazowo z komputera: adb shell pm grant %1$s android.permission.WRITE_SECURE_SETTINGS, a potem spróbuj ponownie.</string>
@@ -292,6 +295,13 @@
     <string name="advanced_exterior_enable_desc">Pozwala asystentowi mówić i odtwarzać dźwięki przez zewnętrzny głośnik samochodu, żeby słyszały je osoby na zewnątrz. Domyślnie wyłączone.</string>
     <string name="advanced_live_title">Transmisja na żywo z mikrofonu</string>
     <string name="advanced_live_desc">Przytrzymaj przycisk mikrofonu na kierownicy przez 1 sekundę, aby mówić przez zewnętrzny głośnik, tak by osoby na zewnątrz słyszały Cię na żywo. Naciśnij go ponownie, aby zatrzymać. Domyślnie wyłączone.</string>
+    <string name="live_limit_title">Limit czasu transmisji na żywo</string>
+    <string name="live_limit_desc">Jak długo transmisja na żywo może trwać, zanim zatrzyma się sama. Zawsze możesz ją zakończyć wcześniej, naciskając ponownie przycisk mikrofonu.</string>
+    <string name="live_limit_1m">1 minuta</string>
+    <string name="live_limit_2m">2 minuty</string>
+    <string name="live_limit_5m">5 minut</string>
+    <string name="live_limit_10m">10 minut</string>
+    <string name="live_limit_30m">30 minut</string>
     <string name="advanced_drive_modes_title">Przełączanie trybów jazdy</string>
     <string name="advanced_drive_modes_desc">Pozwala asystentowi zmieniać na Twoją prośbę tryb jazdy samochodu (śnieg, piasek, błoto, góry, skały, auto, eko, sport). To samochód decyduje, czy przyjmie polecenie. Domyślnie wyłączone.</string>
     <string name="advanced_drive_modes_desc_basic">Pozwala asystentowi, gdy go o to poprosisz, zwrócić się do samochodu o tryb jazdy (eko, normalny, sport, śnieg, błoto, piasek). To samochód decyduje, czy przyjmie polecenie i które z tych trybów ma. Domyślnie wyłączone.</string>
@@ -329,7 +339,7 @@
     <string name="advanced_exterior_confirm_title">Włączyć głośnik zewnętrzny?</string>
     <string name="advanced_exterior_confirm_body">To funkcja eksperymentalna. Wysyła głos i dźwięki asystenta na zewnątrz samochodu, co może wystraszyć lub zakłócić spokój osób w pobliżu, i działa przez funkcję samochodu, do której ta aplikacja nie była przeznaczona. Wypróbowano ją tylko na jednym modelu samochodu i może przestać działać po aktualizacji oprogramowania samochodu. Używasz jej całkowicie na własną odpowiedzialność i nadal odpowiadasz za to, jak i gdzie jest używana.</string>
     <string name="advanced_live_confirm_title">Włączyć transmisję na żywo z mikrofonu?</string>
-    <string name="advanced_live_confirm_body">To funkcja eksperymentalna. Gdy jest włączona, wszystko, co mówi się w samochodzie, jest odtwarzane na żywo przez zewnętrzny głośnik, więc osoby na zewnątrz słyszą Twoje rozmowy, dopóki ponownie nie naciśniesz przycisku (po minucie zatrzymuje się też samoczynnie). Może to wystraszyć lub zakłócić spokój osób w pobliżu, a jeśli dźwięk jest zbyt głośny, mikrofon może go wychwycić i wywołać piski. Działa przez funkcję samochodu, do której ta aplikacja nie była przeznaczona, wypróbowano ją tylko na jednym modelu samochodu i może przestać działać po aktualizacji oprogramowania samochodu. Używasz jej całkowicie na własną odpowiedzialność i nadal odpowiadasz za to, jak i gdzie jest używana.</string>
+    <string name="advanced_live_confirm_body">To funkcja eksperymentalna. Gdy jest włączona, wszystko, co mówi się w samochodzie, jest odtwarzane na żywo przez zewnętrzny głośnik, więc osoby na zewnątrz słyszą Twoje rozmowy, dopóki ponownie nie naciśniesz przycisku (zatrzymuje się też samoczynnie po osiągnięciu limitu czasu, domyślnie po minucie). Może to wystraszyć lub zakłócić spokój osób w pobliżu, a jeśli dźwięk jest zbyt głośny, mikrofon może go wychwycić i wywołać piski. Działa przez funkcję samochodu, do której ta aplikacja nie była przeznaczona, wypróbowano ją tylko na jednym modelu samochodu i może przestać działać po aktualizacji oprogramowania samochodu. Używasz jej całkowicie na własną odpowiedzialność i nadal odpowiadasz za to, jak i gdzie jest używana.</string>
     <string name="advanced_drive_modes_confirm_title">Włączyć przełączanie trybów jazdy?</string>
     <string name="advanced_drive_modes_confirm_body">To funkcja eksperymentalna. Zmiana trybu jazdy zmienia sposób, w jaki samochód dostarcza moc, prowadzi się i hamuje, i działa przez funkcję samochodu, do której ta aplikacja nie była przeznaczona. Wypróbowano ją tylko na jednym modelu samochodu; może nie działać albo przestać działać po aktualizacji oprogramowania samochodu. Używaj jej tylko wtedy, gdy jest to bezpieczne. Używasz jej całkowicie na własną odpowiedzialność i nadal odpowiadasz za bezpieczną obsługę swojego samochodu.</string>
     <string name="advanced_exterior_title">Głośność głośnika zewnętrznego</string>
@@ -501,9 +511,9 @@
     <!-- "Start without BYD's switch" -->
     <string name="self_start_section">Albo bez zmieniania tego przełącznika</string>
     <string name="self_start_title">Uruchamianie bez przełącznika BYD</string>
-    <string name="self_start_desc">Asystent uruchamia się po restarcie, po aktualizacji i przy każdym włączeniu samochodu, nawet gdy ekran autostartu go blokuje.</string>
+    <string name="self_start_desc">Asystent uruchamia się po restarcie, po aktualizacji i przy każdym włączeniu samochodu, nawet gdy ekran autostartu go blokuje. Wraca też po kilku sekundach od wymuszonego zamknięcia, na przykład z przełącznika aplikacji.</string>
     <string name="self_start_confirm_title">Uruchamiać bez przełącznika BYD?</string>
-    <string name="self_start_confirm_body">Aplikacja dodaje drugą usługę ułatwień dostępu, która niczego nie odczytuje z ekranu, zostawia na jednostce głównej mały program pomocniczy działający przez ADB i wyłącza dla siebie oszczędzanie baterii, aby Android pozwalał ją uruchamiać. Program tylko czeka na włączenie samochodu, a potem uruchamia aplikację. Możesz to w każdej chwili wyłączyć w Ustawieniach.</string>
+    <string name="self_start_confirm_body">Aplikacja dodaje drugą usługę ułatwień dostępu, która niczego nie odczytuje z ekranu, zostawia na jednostce głównej mały program pomocniczy działający przez ADB i wyłącza dla siebie oszczędzanie baterii, aby Android pozwalał ją uruchamiać. Program tylko czeka na włączenie samochodu albo na wymuszone zamknięcie aplikacji (na przykład z przełącznika aplikacji), a potem uruchamia aplikację. Możesz to w każdej chwili wyłączyć w Ustawieniach.</string>
     <string name="self_start_failed">Nie udało się włączyć. Wymaga to włączonego debugowania ADB w tej jednostce głównej oraz dotknięcia Zezwól w komunikacie samochodu „Zezwolić na debugowanie USB?”.</string>
     <string name="self_start_not_needed">Niepotrzebne, gdy włączone jest „Uruchamianie bez przełącznika BYD”.</string>
     <string name="setup_sum_self_start">Uruchamia się bez przełącznika BYD.</string>

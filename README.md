@@ -22,13 +22,15 @@ through the exterior speaker or change the drive mode.
 
 - **Natural conversation** with Gemini Live: speak, it answers aloud, and you can talk over it to interrupt.
 - **Steering-wheel button** starts and ends a conversation (an accessibility service that watches that one key).
-  The car's own voice assistant answers the same button, so one press can start both: *Settings* has a button to turn
-  it off (and back on), after a confirmation. Nothing is uninstalled.
+  The car's own voice assistant answers the same button, so one press can start both: turning on the wheel button
+  switches it off (except on DiLink 3.0, where the button can report another code), and the setup and *Settings* switch
+  it off in one tap (*Settings* turns it back on). Nothing is uninstalled.
 - **Start without BYD's switch** (off by default; *Settings → Car*, also offered in the setup): the head unit's
   *Disable background Apps* switch keeps apps from starting by themselves, and every install or update sets it back.
-  With this on, the assistant starts after a restart, after an update and each time the car is switched on anyway. It
-  adds a second accessibility service that does nothing and a small helper over ADB that waits for the car to be
-  switched on. How and why: [background-start.md](docs/byd-internals/background-start.md).
+  With this on, the assistant starts after a restart, after an update and each time the car is switched on anyway, and
+  comes back a few seconds after it is force-closed from the app switcher (switch the option off to stop it for good).
+  It adds a second accessibility service that does nothing and a small helper over ADB that waits for the car to be
+  switched on or the app to be force-closed. How and why: [background-start.md](docs/byd-internals/background-start.md).
 - **Voice channel** (on by default, on cars that have it; *Settings → Voice channel*): the assistant's replies and
   tones play on the car's own voice stream, with a volume of their own, apart from the music. While a conversation
   lasts the music is turned down (by half by default; or the car's own dip, paused, or left alone), and the voice
@@ -127,7 +129,7 @@ a car whose framework names the feature the way it was confirmed on the developm
   (doorbell, chime, bell, beeps, alarm, horn, whistle, bird, cat). Three volume levels (low, medium, high), set in
   *Settings → Car* or asked for by voice ("say it loudly"). How and why:
   [exterior-speaker.md](docs/byd-internals/exterior-speaker.md).
-- **Live microphone broadcast**: hold the microphone button on the steering wheel for a second and what you say in the cabin comes out of the exterior speaker, live, so you can talk to people outside; press the button again to stop (it also stops by itself after 55 seconds). A small card under the status pill shows how loud the voice going out is, and how much feedback there is, over the last four seconds; small choices under it let you pick where the music goes (paused, outside with you, or inside the cabin over the slower route) and how loud the exterior speaker is. It has its own switch under the exterior speaker's, with its own confirmation. How it works and what keeps it from squealing: [exterior-speaker.md](docs/byd-internals/exterior-speaker.md#the-live-microphone-broadcast).
+- **Live microphone broadcast**: hold the microphone button on the steering wheel for a second and what you say in the cabin comes out of the exterior speaker, live, so you can talk to people outside; press the button again to stop (it also stops by itself after a minute, or after the time limit you set under *Settings → Car*, up to 30 minutes). A small card under the status pill shows how loud the voice going out is, and how much feedback there is, over the last four seconds; small choices under it let you pick where the music goes (paused, outside with you, or inside the cabin over the slower route) and how loud the exterior speaker is. It has its own switch under the exterior speaker's, with its own confirmation. How it works and what keeps it from squealing: [exterior-speaker.md](docs/byd-internals/exterior-speaker.md#the-live-microphone-broadcast).
 - **Drive modes**: "switch to sand mode" (also snow, mud, mountain, rock, auto, eco, sport, and "exit" to leave an
   off-road mode). The assistant asks the car the way the car's own screen does, then reports the mode the car says
   it is really in — the car decides, and it is refused above 80 km/h. Wade, warp, custom and traction modes are not
@@ -169,10 +171,7 @@ a car whose framework names the feature the way it was confirmed on the developm
 ## Installing
 
 1. Download the APK from the project's **Releases** page and install it on the head unit (a file manager, or
-   `adb install -r --user 0`). Allow installs from unknown sources if asked. Install it for the main user only: a plain
-   `adb install` also puts a copy into the car's second Android user (the passenger screen's), which the car then asks
-   to allow as a new ADB computer at every boot. If that has happened, remove the copy with
-   `adb shell pm uninstall --user 999 com.bydassistantng` (the main user's app is not touched).
+   `adb install`). Allow installs from unknown sources if asked.
 2. Open the app and follow the setup: grant the microphone, enter your Gemini API key (or choose OpenRouter there and enter that key), and turn on the
    steering-wheel button. You can run it again later from *Settings → App*; what you leave as it is stays.
 3. On BYD firmware, open the head unit's **auto-start** screen (Settings → Car → *Open auto-start settings*) and

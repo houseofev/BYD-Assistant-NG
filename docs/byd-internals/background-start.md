@@ -5,8 +5,7 @@ from starting on their own, and every install or update sets an app's switch bac
 without BYD's switch* (also offered on the setup's auto-start step) is the other way: the app starts although the switch stays
 on. It is off unless switched on, and the app asks first.
 
-> The method and the first table of timings come from another app of ours, on one vehicle (DiLink 5.1, Android 13). What
-> has been checked for this app, on the same model, is listed at the end.
+> The method and the table of timings come from another app of ours, on one vehicle (DiLink 5.1, Android 13).
 
 ## How it works
 
@@ -28,8 +27,14 @@ on. It is off unless switched on, and the app asks first.
    foreground service started from the background for an app that targets it, and the watch's call starts the app from the
    background (checked: refused without the allowlist, allowed with it). The other app, which targets Android 10, does not
    need this. Switching off takes the app off the list only if the app put it there.
-5. The watch asks only while the start-up service is listed, so switching it off and a force-stop are respected. A restart of
-   the head unit ends the watch and the app starts it again; an install or update replaces it with the new code.
+5. **After a force stop.** BYD's app switcher force-stops an app that is swiped away, which also takes its accessibility
+   entries out of Android's list, so neither Android nor the next wake would start it again. While the car is on, the watch
+   looks every 5 s whether the app's process exists and whether the start-up entry is listed. Gone and unlisted is a force
+   stop (the ignition-off kill, a crash and an update leave the entry), and the watch asks the provider again, with
+   `--arg force_stop`, up to three times 30 s apart. The app puts its entries back as it starts, and does not take this for
+   a wake, so the greeting does not speak again. Switching the option off is respected: it stops the watch, and the provider
+   answers only while the option is on. To keep a force stop final, switch the option off. A restart of the head unit ends
+   the watch and the app starts it again; an install or update replaces it with the new code.
 
 Once started this way the app does what a wake broadcast makes it do: the wheel button's service is put back and the greeting
 is told that the car is on. Announcements within two minutes are one wake, since where BYD's broadcast still arrives it comes
@@ -47,18 +52,3 @@ The watch writes one line when it starts and one per wake to `/data/local/tmp/by
 | App crash with the service unbound | Android restarting the sticky service | about 1 s |
 
 Not tried there: the car left overnight.
-
-## Checked for this app
-
-On a Leopard 5 (DiLink 5.1, Android 13), 18 and 19 December 2026:
-
-| Case | What happened |
-| --- | --- |
-| Head unit restart (long press) | the start-up service started the app about 35 s after boot, with one greeting |
-| Car switched off | BYD stopped the app; the watch ran on and asked for nothing while the car was off |
-| Car left overnight | the same watch process was still running 14 hours later and started the app |
-| Car switched on, four times | the watch started the app each time, 5 to 7 s before BYD's own boot broadcast reached it; the wheel button came back, and no wake greeted twice |
-
-Whether BYD's switch was set to blocking during these runs cannot be told from the log: an app that is already running gets
-the broadcast either way. On an Android 13 simulator with a fake car: an app update, a crash, a force-stop (respected),
-switching the option off, and the allowlist (without it Android refuses the standby service).
