@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AddLocationAlt
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -29,19 +32,24 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.bydassistantng.R
+import com.bydassistantng.ui.PhonePlaceDialog
 import com.bydassistantng.update.UpdateState
 import com.bydassistantng.util.hasMicPermission
 
 @Composable
-fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeScreen(onOpenSettings: () -> Unit, onOpenRoutines: () -> Unit, onOpenUpdates: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val userName by viewModel.userName.collectAsState()
@@ -49,6 +57,20 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel:
     val updateState by viewModel.updateState.collectAsState()
     val justUpdatedTo by viewModel.justUpdatedTo.collectAsState()
     val timers by viewModel.timers.collectAsState()
+    val routines by viewModel.routines.collectAsState()
+    val runningRoutine by viewModel.runningRoutine.collectAsState()
+    val phoneLink by viewModel.phoneLink.collectAsState()
+    var showPhonePlace by remember { mutableStateOf(false) }
+    if (showPhonePlace) {
+        PhonePlaceDialog(
+            phoneLink,
+            onRetry = { viewModel.startPhonePlace() },
+            onDismiss = {
+                showPhonePlace = false
+                viewModel.stopPhoneLink()
+            },
+        )
+    }
 
     // Re-checked on every tap rather than remembered: an "only this time" mic grant can lapse
     // while this screen stays composed.
@@ -61,6 +83,13 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel:
             // fillMaxWidth, not fillMaxSize: a topBar slot that fills the whole height leaves the
             // content below it with zero height, which hid the mic button and status text entirely.
             Box(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                Row(modifier = Modifier.align(Alignment.TopStart)) {
+                    TopButton(Icons.AutoMirrored.Outlined.PlaylistPlay, stringResource(R.string.settings_section_routines), onOpenRoutines)
+                    TopButton(Icons.Outlined.AddLocationAlt, stringResource(R.string.place_phone)) {
+                        viewModel.startPhonePlace()
+                        showPhonePlace = true
+                    }
+                }
                 IconButton(onClick = onOpenSettings, modifier = Modifier.align(Alignment.TopEnd)) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.home_settings))
                 }
@@ -115,12 +144,14 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel:
                 onDismissUpdated = { viewModel.dismissJustUpdated() },
                 modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 24.dp),
             )
-            RunningTimers(
-                timers = timers,
-                remainingMs = viewModel::remainingMs,
-                onCancel = viewModel::cancelTimer,
+            Column(
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RunningTimers(timers = timers, remainingMs = viewModel::remainingMs, onCancel = viewModel::cancelTimer)
+                HomeRoutines(routines = routines, running = runningRoutine, onRun = viewModel::runRoutine)
+            }
         }
     }
 }
@@ -165,4 +196,12 @@ private fun statusText(state: HomeUiState, userName: String): String = when (sta
     is HomeUiState.Dispatching -> state.displayName
     is HomeUiState.Speaking -> state.text
     is HomeUiState.Error -> state.message
+}
+
+@Composable
+private fun TopButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp))
+    }
 }

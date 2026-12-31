@@ -21,6 +21,10 @@ import com.bydassistantng.audio.VoiceSpeaker
 import com.bydassistantng.navigation.FavoritePlace
 import com.bydassistantng.navigation.FavoritePlaces
 import com.bydassistantng.navigation.SavePlaceResult
+import com.bydassistantng.routines.Routine
+import com.bydassistantng.routines.RoutineProblem
+import com.bydassistantng.routines.Routines
+import com.bydassistantng.routines.SaveRoutineResult
 import com.bydassistantng.wake.WakePhrase
 import com.bydassistantng.wake.WakeSensitivity
 import com.bydassistantng.util.WheelKeys
@@ -117,6 +121,7 @@ class PreferencesRepository @Inject constructor(@ApplicationContext context: Con
         val WAKE_WORD_SOUNDS = stringPreferencesKey("wake_word_sounds")
         val WAKE_WORD_SENSITIVITY = intPreferencesKey("wake_word_sensitivity")
         val USER_NAME = stringPreferencesKey("user_name")
+        val ROUTINES = stringPreferencesKey("routines")
     }
 
     /**
@@ -291,6 +296,23 @@ class PreferencesRepository @Inject constructor(@ApplicationContext context: Con
                 prefs[Keys.FAVORITE_PLACES] = FavoritePlaces.encode(left)
             }
         }
+    }
+
+    /** The user's routines: several things done with one phrase (see [Routines]). */
+    val routines: Flow<List<Routine>> = dataStore.data.map { Routines.decode(it[Keys.ROUTINES]) }
+
+    /** Saves [routine], as a new one or in place of the one named [replacing], in one step with reading the list. */
+    suspend fun saveRoutine(routine: Routine, replacing: String? = null): SaveRoutineResult {
+        var result: SaveRoutineResult = SaveRoutineResult.Refused(RoutineProblem.NoName)
+        dataStore.edit { prefs ->
+            result = Routines.save(Routines.decode(prefs[Keys.ROUTINES]), routine, replacing)
+            (result as? SaveRoutineResult.Saved)?.let { prefs[Keys.ROUTINES] = Routines.encode(it.routines) }
+        }
+        return result
+    }
+
+    suspend fun deleteRoutine(name: String) {
+        dataStore.edit { prefs -> prefs[Keys.ROUTINES] = Routines.encode(Routines.delete(Routines.decode(prefs[Keys.ROUTINES]), name)) }
     }
 
     /** Whether the user can talk over the assistant to interrupt it. On by default; off makes the mic

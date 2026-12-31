@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.bydassistantng.greeting.GreetingCoordinator
+import com.bydassistantng.routines.EntryRoutines
 import com.bydassistantng.util.AppLogger
 import com.bydassistantng.util.AppUser
 import com.bydassistantng.util.WheelKeys
@@ -19,6 +20,7 @@ private const val TAG = "BootReceiver"
 @InstallIn(SingletonComponent::class)
 interface BootEntryPoint {
     fun greeting(): GreetingCoordinator
+    fun entryRoutines(): EntryRoutines
 }
 
 /**
@@ -54,6 +56,8 @@ class BootReceiver : BroadcastReceiver() {
         if (wake || restarted) {
             runCatching { EntryPointAccessors.fromApplication(context.applicationContext, BootEntryPoint::class.java).greeting().onWake() }
                 .onFailure { AppLogger.logError(TAG, "Could not tell the greeting about the wake", it) }
+            runCatching { EntryPointAccessors.fromApplication(context.applicationContext, BootEntryPoint::class.java).entryRoutines().onWake() }
+                .onFailure { AppLogger.logError(TAG, "Could not tell the routines about the wake", it) }
         }
         // Off the main thread (and kept alive past onReceive) because it may wait a few seconds to see
         // whether the system binds the service by itself before nudging it.

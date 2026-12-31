@@ -27,6 +27,8 @@ import com.bydassistantng.greeting.GreetingHost
 import com.bydassistantng.ui.EXTRA_REQUEST_MIC_PERMISSION
 import com.bydassistantng.ui.MainActivity
 import com.bydassistantng.R
+import com.bydassistantng.routines.RoutineRun
+import com.bydassistantng.routines.RoutineRunner
 import com.bydassistantng.timer.AssistantTimers
 import com.bydassistantng.timer.TimerEnd
 import com.bydassistantng.util.AdbHelper
@@ -100,6 +102,7 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
     @Inject lateinit var carLink: ShellHelperVehicleController
     @Inject lateinit var wakeWordListener: WakeWordListener
     @Inject lateinit var timers: AssistantTimers
+    @Inject lateinit var routineRunner: RoutineRunner
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
@@ -137,6 +140,7 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
         scope.launch { preferencesRepository.vehicleControlEnabled.collect { vehicleControlOn = it } }
         scope.launch { liveBroadcast.events.collect { handleBroadcastEvent(it) } }
         scope.launch { timers.ended.collect { onTimerEnded(it) } }
+        scope.launch { routineRunner.done.collect { onRoutineDone(it) } }
         // The wake phrase starts a conversation the way the button does. It lives here because this service is what is
         // running when the app is not on the screen, and because the button's own press has to be told from it.
         scope.launch {
@@ -418,6 +422,20 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
      * that moment (listening, thinking or speaking). Decided from what is actually running rather than
      * a separately tracked flag, since a conversation can also end on its own (silence, "stop").
      */
+    /** A routine has been run by a touch or by itself: one asked for in a conversation is answered there. */
+    private fun onRoutineDone(run: RoutineRun) {
+        if (busy) return
+        val failed = run.failed
+        if (failed.isEmpty()) {
+            banner.show(BannerMode.TIMER, labelOverride = text(R.string.routine_done, run.routine.name), shownMs = TIMER_SHOWN_MS)
+        } else {
+            banner.show(
+                BannerMode.ERROR, labelOverride = text(R.string.routine_partly, run.routine.name),
+                detail = text(R.string.routine_not_done, failed.joinToString(", ") { it.label }), shownMs = TIMER_SHOWN_MS,
+            )
+        }
+    }
+
     /** A timer has run out: says so on the banner, unless the banner is a conversation's or a broadcast's just now. */
     private fun onTimerEnded(end: TimerEnd) {
         val failed = end.outcome == TimerEnd.Outcome.FAILED || end.outcome == TimerEnd.Outcome.MISSED

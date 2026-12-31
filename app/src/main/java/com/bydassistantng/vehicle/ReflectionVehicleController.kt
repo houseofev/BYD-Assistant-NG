@@ -65,6 +65,8 @@ class ReflectionVehicleController(private val context: Context) : VehicleControl
             VehicleQuery.DRIVER_PRESENCE -> readDriverPresence()
             // Not the car's own services: Android's location report, which the shell this runs as may read.
             VehicleQuery.LOCATION -> CarLinkLocation.read()
+            VehicleQuery.ENERGY -> readEnergy()
+            VehicleQuery.OPENINGS -> readOpenings()
         }
     }
 
@@ -110,6 +112,34 @@ class ReflectionVehicleController(private val context: Context) : VehicleControl
             it.readNamed(DriverPresence.DOOR_DEVICE_TYPE, DriverPresence.DOOR_STATE_NAME, DriverPresence.DOOR_STATE_ID)
         }
         VehicleDispatchResult.Success(DriverPresence.encode(DriverPresence.State(seat, door)))
+    } catch (t: Throwable) {
+        queryFailure(t)
+    }
+
+    /** Battery, fuel and range from the statistics device. Only its own getters are known, so there is no other way to them. */
+    private fun readEnergy(): VehicleDispatchResult = try {
+        val device = getOrCreateInstance(EnergyStatus.DEVICE_CLASS) ?: throw ClassNotFoundException("No usable instance for ${EnergyStatus.DEVICE_CLASS}")
+        VehicleDispatchResult.Success(EnergyStatus.encode(EnergyStatus.readFrom(device)))
+    } catch (t: Throwable) {
+        queryFailure(t)
+    }
+
+    /** Doors, lids, windows and locks (see [OpeningsStatus] for which of them are believed when). */
+    private suspend fun readOpenings(): VehicleDispatchResult = try {
+        val status = linked(GENERIC_ROUTE_CLASS_BY_DOMAIN.getValue(VehicleDomain.BODYWORK)) { link ->
+            val driverDoor = link.readNamed(DriverPresence.DOOR_DEVICE_TYPE, DriverPresence.DOOR_STATE_NAME, DriverPresence.DOOR_STATE_ID)
+            val windows = OpeningsStatus.WINDOWS.mapNotNull { (name, id) ->
+                val command = VehicleCommandRegistry.byId(id) ?: return@mapNotNull null
+                val type = command.deviceType ?: return@mapNotNull null
+                // The registry's number here is already this car's own.
+                val state = command.stateFeatureId ?: return@mapNotNull null
+                OpeningsStatus.percentOpen(link.read(type, state))?.let { name to it }
+            }.toMap()
+            OpeningsStatus(doors = OpeningsStatus.doorsFrom((link as? KitLink)?.instance, driverDoor), windows = windows)
+        }
+        // The locks are a device of their own, which some cars keep from the helper: the rest is worth having without it.
+        val locked = runCatching { getOrCreateInstance(OpeningsStatus.LOCK_CLASS)?.let { OpeningsStatus.lockedFrom(it) } }.getOrNull()
+        VehicleDispatchResult.Success(OpeningsStatus.encode(status.copy(locked = locked)))
     } catch (t: Throwable) {
         queryFailure(t)
     }

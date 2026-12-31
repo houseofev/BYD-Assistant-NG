@@ -140,6 +140,22 @@ class PhoneLinkPartsTest {
         assertTrue(PhonePages.keyPage(layout, keyText()).contains("dir=\"ltr\">"))
     }
 
+    private fun placeText(title: String = "Send a place to the car", empty: String = "Paste a link first.") = PhonePages.PlaceText(
+        title, "Paste a link.", "Link or address", "Name", "Go there now", "Save", "Working", "Going", "Saved", empty, "Needs a name", "Scan again.",
+        "Not done.", "Code", "Continue", "Wrong code",
+    )
+
+    @Test
+    fun thePlacePageHasItsTwoButtonsAndNoWordOfItCanBreakOut() {
+        val page = PhonePages.placePage(layout, placeText())
+        for (id in listOf("gate", "code", "place", "where", "go", "called", "keep", "message")) assertEquals(id, 1, Regex("id=\"$id\"").findAll(page).count())
+        assertTrue(page.contains("Go there now"))
+        assertFalse(page.contains("id=\"sheet\""))
+        val odd = PhonePages.placePage(layout, placeText(title = "<b>x</b>", empty = "</script><script>alert(1)</script>"))
+        assertFalse(odd.contains("<b>x</b>"))
+        assertEquals(Regex("<script").findAll(page).count(), Regex("<script").findAll(odd).count())
+    }
+
     private fun appsText(title: String = "Apps on the car", passenger: String = "Enable app on passenger screen - When Applicable") =
         PhonePages.AppsText(
             title = title, tabUser = "Installed by you ({n})", tabAll = "All ({n})", loading = "Looking…", empty = "Nothing yet.",
@@ -203,7 +219,7 @@ class PhoneLinkPartsTest {
     @Test
     fun noNameIsDeclaredTwiceInAPagesScript() {
         // A browser refuses the whole script for one name declared twice, and the page is then a page that does nothing.
-        for (page in listOf(PhonePages.apkPage(layout, apkText()), PhonePages.keyPage(layout, keyText()))) {
+        for (page in listOf(PhonePages.apkPage(layout, apkText()), PhonePages.keyPage(layout, keyText()), PhonePages.placePage(layout, placeText()))) {
             val names = declared(page)
             assertTrue(names.containsAll(listOf("T", "message", "say", "code", "ask", "forget")))
             assertEquals(names.groupingBy { it }.eachCount().filterValues { it > 1 }.keys.toString(), names.size, names.toSet().size)

@@ -76,6 +76,8 @@ data class GeminiSchema(
     val required: List<String>? = null,
     val enum: List<String>? = null,
     val description: String? = null,
+    /** What each entry is, for an `ARRAY`. */
+    val items: GeminiSchema? = null,
 )
 
 @Serializable

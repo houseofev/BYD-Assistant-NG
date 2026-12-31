@@ -24,6 +24,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.IOException
+import java.net.URLEncoder
 
 private const val TAG = "NavigationTool"
 private const val MAX_DESTINATION_LENGTH = 200
@@ -41,6 +42,9 @@ private val KNOWN_NAVIGATION_APPS = listOf(
     // OsmAnd's free edition.
     "net.osmand" to "OsmAnd",
 )
+
+// Waze has links of its own, which start the route at once; whether it takes the common one as well differs between versions.
+private const val WAZE = "com.waze"
 
 /** A maps app on the car that can be handed the navigation link, with the name the assistant says and Settings shows. */
 data class NavigationApp(val packageName: String, val name: String)
@@ -127,6 +131,16 @@ object NavigationTool {
         return start(context, target, chosenApp(context))
     }
 
+    /**
+     * Goes to a place that was sent from a phone: an address, coordinates or a favorite place's name. Whether a maps app was
+     * opened. Where it is does not go into the log, unlike a destination said aloud: it was typed in private.
+     */
+    suspend fun goTo(context: Context, destination: String): Boolean {
+        val target = resolve(favoritePlaces(context), "", destination) ?: return false
+        val shown = if (target.favorite) target else target.copy(label = "a place from the phone")
+        return (start(context, shown, chosenApp(context))["status"] as? JsonPrimitive)?.content == "ok"
+    }
+
     /** Where to go, with what to call it: a favorite place's name stands in for its destination everywhere but the link. */
     internal data class Target(val label: String, val destination: String, val favorite: Boolean)
 
@@ -172,10 +186,12 @@ object NavigationTool {
         }
         for (packageName in tryOrder(apps.keys, chosen)) {
             val appName = nameOf(packageName, apps[packageName])
-            val intent = Intent(Intent.ACTION_VIEW, uri)
-                .setPackage(packageName)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (intent.resolveActivity(context.packageManager) == null) continue
+            val intent = (ownLinks(packageName, target.destination).map(Uri::parse) + uri).firstNotNullOfOrNull { link ->
+                Intent(Intent.ACTION_VIEW, link)
+                    .setPackage(packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .takeIf { it.resolveActivity(context.packageManager) != null }
+            } ?: continue
             try {
                 context.startActivity(intent)
                 val how = if (packageName == chosen) ", chosen in Settings" else ""
@@ -250,6 +266,17 @@ object NavigationTool {
         return Uri.parse("google.navigation:q=$query&mode=d")
     }
 
+    /** The links that start a route in an app with a way of its own, best first; the common link is tried after them. */
+    internal fun ownLinks(packageName: String, destination: String): List<String> {
+        if (packageName != WAZE) return emptyList()
+        val query = if (FavoritePlaces.isCoordinates(destination)) {
+            "ll=" + destination.filterNot { it.isWhitespace() }.replace(",", "%2C")
+        } else {
+            "q=" + URLEncoder.encode(destination, "UTF-8").replace("+", "%20")
+        }
+        return listOf("waze://?$query&navigate=yes", "https://waze.com/ul?$query&navigate=yes")
+    }
+
     /**
      * Every app that can be handed the navigation link, by package, with the name it shows, in the order the system
      * lists them. The manifest's package-visibility queries let the app see them all; only activities that can be
@@ -266,6 +293,10 @@ object NavigationTool {
         for (match in matches) {
             val packageName = match.activityInfo?.packageName ?: continue
             apps.getOrPut(packageName) { match.loadLabel(pm).toString().ifBlank { packageName } }
+        }
+        // Last, so that a car that already navigates keeps its app.
+        if (WAZE !in apps && ownLinks(WAZE, "").any { Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(WAZE).resolveActivity(pm) != null }) {
+            apps[WAZE] = "Waze"
         }
         return apps
     }

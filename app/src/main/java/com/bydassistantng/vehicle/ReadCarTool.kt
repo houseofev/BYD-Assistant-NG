@@ -19,6 +19,8 @@ object ReadCarTool {
         OUTSIDE_TEMPERATURE("outside_temperature", VehicleQuery.OUTSIDE_TEMPERATURE),
         INSIDE_TEMPERATURE("inside_temperature", VehicleQuery.INSIDE_TEMPERATURE),
         AIR_QUALITY("air_quality", VehicleQuery.AIR_QUALITY),
+        BATTERY_AND_RANGE("battery_and_range", VehicleQuery.ENERGY),
+        DOORS_AND_WINDOWS("doors_and_windows", VehicleQuery.OPENINGS),
         ;
 
         companion object {
@@ -34,7 +36,10 @@ object ReadCarTool {
             "what=outside_temperature: the outside air temperature in degrees Celsius; use for how hot or cold it " +
             "is outside. what=inside_temperature: the air temperature inside the cabin in degrees Celsius, from the " +
             "climate system's inside sensor; use for how hot or cold it is inside the car. what=air_quality: the PM2.5 air quality inside the cabin and outside, with the car's own " +
-            "rating; use for questions about air quality, pollution or dust. Mention any warning plainly.",
+            "rating; use for questions about air quality, pollution or dust. what=battery_and_range: the battery's charge, the fuel, how " +
+            "far each lasts and the odometer; use for \"how much battery do I have?\", \"can I make it to …?\" or the mileage. " +
+            "what=doors_and_windows: which doors, windows and lids are open and whether the car is locked; use for \"did I leave a window " +
+            "open?\" or \"is the car locked?\". What the answer says was not reported you cannot tell: say so. Mention any warning plainly.",
         parameters = GeminiSchema(
             type = "OBJECT",
             properties = mapOf(
@@ -58,6 +63,8 @@ object ReadCarTool {
             What.OUTSIDE_TEMPERATURE -> OutsideTemperatureTool.parse(note)?.let { OutsideTemperatureTool.report(it) }
             What.INSIDE_TEMPERATURE -> InsideTemperatureTool.parse(note)?.let { InsideTemperatureTool.report(it) }
             What.AIR_QUALITY -> AirQualityTool.parse(note)?.let { AirQualityTool.report(it) }
+            What.BATTERY_AND_RANGE -> EnergyStatus.parse(note)?.let { EnergyStatus.report(it) }
+            What.DOORS_AND_WINDOWS -> OpeningsStatus.parse(note)?.let { OpeningsStatus.report(it) }
         }
     }
 }

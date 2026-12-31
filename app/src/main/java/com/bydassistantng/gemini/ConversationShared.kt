@@ -30,6 +30,8 @@ import com.bydassistantng.vehicle.DriveMode
 import com.bydassistantng.vehicle.SetDriveModeTool
 import com.bydassistantng.cluster.ClusterOptions
 import com.bydassistantng.cluster.ClusterScreenTool
+import com.bydassistantng.routines.RunRoutineTool
+import com.bydassistantng.routines.SaveRoutineTool
 import com.bydassistantng.timer.RunningTimersTool
 import com.bydassistantng.timer.SetTimerTool
 import com.bydassistantng.vehicle.CommandAnswers
@@ -72,7 +74,7 @@ internal fun mediaActionText(context: Context, action: String): String = when (a
  * [clusterScreen] offers putting an app on the instrument cluster (experimental: a car that has it, with its
  * switch on). [favoritePlaces] are the names of the user's favorite places, which navigation can be asked for by name (their
  * addresses stay on the car); saving where the car is now as one is always offered. [timers] offers doing something after a
- * delay, in a conversation. */
+ * delay, in a conversation; [routines] are the names of the user's routines, and offer running and saving them (null: neither). */
 fun assistantTools(
     vehicleControlEnabled: Boolean,
     conversation: Boolean = false,
@@ -85,6 +87,7 @@ fun assistantTools(
     driveModeOptions: List<DriveMode> = DriveMode.entries,
     favoritePlaces: List<String> = emptyList(),
     timers: Boolean = false,
+    routines: List<String>? = null,
 ): List<GeminiTool> {
     val declarations = buildList {
         add(NavigationTool.declarationFor(favoritePlaces))
@@ -99,6 +102,10 @@ fun assistantTools(
             // What of the car can be put on a timer is what can be asked of it now, so it depends on the same switch.
             add(SetTimerTool.declarationFor(carLink = vehicleControlEnabled))
             add(RunningTimersTool.declaration)
+        }
+        if (conversation && routines != null) {
+            add(RunRoutineTool.declarationFor(routines))
+            add(SaveRoutineTool.declaration)
         }
         // Not operated, for safety: declared so that asking for it gets that answer (see SunroofTool).
         add(SunroofTool.declaration)
@@ -275,6 +282,8 @@ object VehicleFunctionDispatcher {
             ReadCarTool.What.OUTSIDE_TEMPERATURE -> R.string.banner_outside_temperature
             ReadCarTool.What.INSIDE_TEMPERATURE -> R.string.banner_inside_temperature
             ReadCarTool.What.AIR_QUALITY -> R.string.banner_air_quality
+            ReadCarTool.What.BATTERY_AND_RANGE -> R.string.banner_battery
+            ReadCarTool.What.DOORS_AND_WINDOWS -> R.string.banner_openings
         }
         onDispatching(AppLanguage.string(context, banner))
         if (!vehicleControlEnabled) return SwitchedOffFeatures.toolAnswer(SwitchedOff(SwitchableFeature.VEHICLE_CONTROL, SettingsPaths.of(context, SwitchableFeature.VEHICLE_CONTROL)))

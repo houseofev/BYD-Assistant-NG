@@ -14,7 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +69,7 @@ fun phoneLinkStatus(state: PhoneLinkState.Active): String = when (val step = sta
     is PhoneStep.HandedOver -> stringResource(R.string.install_handed, step.label)
     is PhoneStep.InstallFailed -> step.message
     is PhoneStep.Uninstalled -> stringResource(R.string.apps_uninstalled, step.label)
+    is PhoneStep.PlaceTaken -> stringResource(if (step.saved) R.string.place_saved else R.string.place_going, step.label)
 }
 
 /**
@@ -73,24 +77,56 @@ fun phoneLinkStatus(state: PhoneLinkState.Active): String = when (val step = sta
  * by itself a moment after the key has arrived. Whoever shows it starts the pairing first and stops it when the dialog goes.
  */
 @Composable
-fun PhoneKeyDialog(state: PhoneLinkState, onRetry: () -> Unit, onDismiss: () -> Unit) {
-    val saved = (state as? PhoneLinkState.Active)?.step == PhoneStep.KeySaved
-    LaunchedEffect(saved) {
+fun PhoneKeyDialog(state: PhoneLinkState, onRetry: () -> Unit, onDismiss: () -> Unit) = PhoneLinkDialog(
+    state, stringResource(R.string.phone_key_title), stringResource(R.string.phone_key_steps), done = { it == PhoneStep.KeySaved }, once = true, onRetry, onDismiss,
+)
+
+/**
+ * The dialog a place is sent through: as for a key, with the address and the code for a phone that will not scan. It stays
+ * after a place has come, for another one or a better one; once the page has gone down by itself it goes too.
+ */
+@Composable
+fun PhonePlaceDialog(state: PhoneLinkState, onRetry: () -> Unit, onDismiss: () -> Unit) = PhoneLinkDialog(
+    state, stringResource(R.string.place_phone_title), stringResource(R.string.place_phone_steps), done = { it is PhoneStep.PlaceTaken }, once = false, onRetry, onDismiss,
+)
+
+@Composable
+private fun PhoneLinkDialog(
+    state: PhoneLinkState,
+    title: String,
+    steps: String,
+    done: (PhoneStep) -> Boolean,
+    once: Boolean,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val saved = (state as? PhoneLinkState.Active)?.step?.let(done) == true
+    var taken by remember { mutableStateOf(false) }
+    LaunchedEffect(saved, state is PhoneLinkState.Off) {
         if (saved) {
-            delay(CLOSE_AFTER_SAVED_MS)
+            taken = true
+            if (once) {
+                delay(CLOSE_AFTER_SAVED_MS)
+                onDismiss()
+            }
+        } else if (taken && state is PhoneLinkState.Off) {
             onDismiss()
         }
     }
     val canRetry = state is PhoneLinkState.Off || state is PhoneLinkState.NoNetwork || state is PhoneLinkState.StartFailed
     AppAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.phone_key_title)) },
+        title = { Text(title) },
         text = {
             when (state) {
                 is PhoneLinkState.Active -> Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                     QrImage(state.qr, modifier = Modifier.size(230.dp))
                     Column {
-                        Text(stringResource(R.string.phone_key_steps), style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
+                        Text(steps, style = MaterialTheme.typography.bodyMedium, lineHeight = 22.sp)
+                        state.address?.let { address ->
+                            Text("\u2066$address\u2069", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                            state.pairingCode?.let { Text(stringResource(R.string.phone_code_line, "\u2066" + it.chunked(3).joinToString(" ") + "\u2069"), style = MaterialTheme.typography.bodyMedium) }
+                        }
                         Text(
                             phoneLinkStatus(state),
                             style = MaterialTheme.typography.bodyLarge,

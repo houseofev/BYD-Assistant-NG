@@ -43,6 +43,10 @@ object SettingsPaths {
         return compose(text(R.string.settings_title), text(R.string.settings_section_car), text(R.string.navigation_app_title))
     }
 
+    /** Where the routines are made, changed and deleted. */
+    fun routines(context: Context): String =
+        compose(AppLanguage.string(context, R.string.settings_title), AppLanguage.string(context, R.string.settings_section_routines))
+
     /** Where the favorite places are added, changed and deleted. */
     fun favoritePlaces(context: Context): String {
         fun text(id: Int) = AppLanguage.string(context, id)

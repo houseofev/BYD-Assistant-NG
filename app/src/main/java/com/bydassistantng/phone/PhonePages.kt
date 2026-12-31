@@ -76,6 +76,58 @@ internal object PhonePages {
         val close: String,
     )
 
+    class PlaceText(
+        val title: String,
+        val intro: String,
+        val field: String,
+        val name: String,
+        val go: String,
+        val save: String,
+        val working: String,
+        val going: String,
+        val saved: String,
+        val empty: String,
+        val needName: String,
+        val rescan: String,
+        val failed: String,
+        val codeLabel: String,
+        val codeContinue: String,
+        val wrongCode: String,
+    )
+
+    fun placePage(layout: Layout, text: PlaceText): String = shell(
+        layout,
+        text.title,
+        """
+        <p id="intro">${escape(text.intro)}</p>
+        <form id="gate" autocomplete="off" hidden>
+          <label for="code">${escape(text.codeLabel)}</label>
+          <input id="code" type="text" inputmode="numeric" maxlength="7" dir="ltr">
+          <button type="submit">${escape(text.codeContinue)}</button>
+        </form>
+        <form id="place" autocomplete="off" hidden>
+          <label for="where">${escape(text.field)}</label>
+          <textarea id="where" rows="3" dir="auto" maxlength="2000"></textarea>
+          <button id="go" type="submit">${escape(text.go)}</button>
+          <label for="called" class="later">${escape(text.name)}</label>
+          <input id="called" type="text" dir="auto" maxlength="40">
+          <button id="keep" type="button" class="quiet">${escape(text.save)}</button>
+        </form>
+        <p id="message" role="status"></p>
+        """,
+        buildJsonObject {
+            put("working", text.working)
+            put("going", text.going)
+            put("saved", text.saved)
+            put("empty", text.empty)
+            put("needName", text.needName)
+            put("rescan", text.rescan)
+            put("failed", text.failed)
+            put("wrongCode", text.wrongCode)
+        }.toString(),
+        PLACE_SCRIPT,
+    )
+
     fun keyPage(layout: Layout, text: KeyText): String = shell(
         layout,
         text.title,
@@ -196,6 +248,9 @@ p { margin: 0 0 18px; color: #c3cbd0; }
 label { display: block; font-size: 15px; color: #8b959c; margin-bottom: 6px; }
 input[type=text] { width: 100%; padding: 14px; font: inherit; color: #e9edf0; background: #1a1e22; border: 1px solid #343b41; border-radius: 14px; }
 input[type=text]:focus { outline: 2px solid #2fd1be; border-color: transparent; }
+textarea { width: 100%; padding: 14px; font: inherit; color: #e9edf0; background: #1a1e22; border: 1px solid #343b41; border-radius: 14px; resize: vertical; }
+textarea:focus { outline: 2px solid #2fd1be; border-color: transparent; }
+label.later { margin-top: 30px; }
 #code { font-size: 26px; letter-spacing: 6px; text-align: center; }
 button, .file { display: block; width: 100%; margin-top: 16px; padding: 15px; font: inherit; font-weight: 600; text-align: center; color: #04201c; background: #2fd1be; border: 0; border-radius: 14px; }
 button:disabled, .file.off { opacity: .45; }
@@ -329,6 +384,50 @@ form.addEventListener('submit', async (event) => {
     else { send.disabled = false; say(T.failed, true); }
   } catch (e) { stop(); }
 });
+"""
+
+    // A link or an address is sent as it is, and the car's answer says what became of it.
+    private const val PLACE_SCRIPT = """
+const gate = document.getElementById('gate'), entry = document.getElementById('code'), place = document.getElementById('place');
+const where = document.getElementById('where'), called = document.getElementById('called');
+const go = document.getElementById('go'), keep = document.getElementById('keep');
+function over() { forget(); gate.hidden = true; place.hidden = true; say(T.rescan, true); }
+async function open(typed) {
+  try {
+    const answer = await ask('status');
+    if (answer.ok) { gate.hidden = true; place.hidden = false; say('', false); return; }
+    if ((await answer.json()).error === 'code') {
+      forget(); entry.value = ''; gate.hidden = false; place.hidden = true;
+      return say(typed ? T.wrongCode : '', typed);
+    }
+  } catch (e) {}
+  over();
+}
+if (code) open(false); else gate.hidden = false;
+gate.addEventListener('submit', (event) => {
+  event.preventDefault();
+  code = entry.value.replace(/\D/g, '');
+  if (code.length !== 6) { code = ''; return say(T.wrongCode, true); }
+  try { sessionStorage.setItem('car', code); } catch (e) {}
+  open(true);
+});
+async function send(save) {
+  const text = where.value.trim(), name = called.value.trim();
+  if (!text) return say(T.empty, true);
+  if (save && !name) return say(T.needName, true);
+  go.disabled = keep.disabled = true; say(T.working, false);
+  try {
+    const answer = await ask('place', { method: 'POST', body: JSON.stringify({ text: text, name: name, save: String(save) }), headers: { 'Content-Type': 'application/json' } });
+    if (answer.status === 403 || answer.status === 410 || answer.status === 404) return over();
+    const result = answer.ok ? await answer.json() : {};
+    if (result.state === 'going') say(T.going, false);
+    else if (result.state === 'saved') { say(T.saved, false); called.value = ''; }
+    else say(result.detail || T.failed, true);
+  } catch (e) { return over(); }
+  finally { go.disabled = keep.disabled = false; }
+}
+place.addEventListener('submit', (event) => { event.preventDefault(); send(false); });
+keep.addEventListener('click', () => send(true));
 """
 
     // Opened from the QR code the page has the code already; opened from a typed address it asks for the one on the car's

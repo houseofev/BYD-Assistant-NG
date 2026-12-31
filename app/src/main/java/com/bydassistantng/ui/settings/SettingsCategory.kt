@@ -2,6 +2,7 @@ package com.bydassistantng.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -9,6 +10,7 @@ import androidx.compose.material.icons.outlined.DirectionsCar
 import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.bydassistantng.R
 
@@ -22,8 +24,10 @@ enum class SettingsCategory(@StringRes val title: Int, @StringRes val summary: I
     CONVERSATION(R.string.settings_section_conversation, R.string.cat_conversation_desc, Icons.Outlined.Mic),
     MEMORY(R.string.settings_section_memory, R.string.cat_memory_desc, Icons.Outlined.Psychology),
     SOUND(R.string.cat_sound, R.string.cat_sound_desc, Icons.AutoMirrored.Outlined.VolumeUp),
+    ROUTINES(R.string.settings_section_routines, R.string.cat_routines_desc, Icons.AutoMirrored.Outlined.PlaylistPlay),
     CAR(R.string.settings_section_car, R.string.cat_car_desc, Icons.Outlined.DirectionsCar),
     INSTALL(R.string.settings_section_install, R.string.cat_install_desc, Icons.Outlined.InstallMobile),
+    COMMANDS(R.string.settings_section_commands, R.string.cat_commands_desc, Icons.Outlined.RecordVoiceOver),
     APP(R.string.settings_section_app, R.string.cat_app_desc, Icons.Outlined.Apps),
 }
 

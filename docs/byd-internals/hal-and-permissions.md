@@ -17,7 +17,10 @@ Each has a static `getInstance(Context)`. Many also expose typed getters (the sy
 fuel, range, odometer and speed are readable, which is the basis for "how much range do I have?" style
 features. Of these, [tyre pressure](tyres.md) and the outside temperature (`BYDAutoInstrumentDevice.getOutCarTemperature()`,
 degrees in the cluster's temperature unit — `getUnit(1)` is `1` for Celsius — with `195` meaning "no reading") are
-used by the app; the others are not used by this project yet.
+used by the app and confirmed. Since the assistant answers "how much battery do I have?", the statistics getters above are
+used too (`EnergyStatus`), and so are `BYDAutoBodyworkDevice.getDoorState(area)` and `BYDAutoDoorLockDevice.getDoorLockStatus(area)`
+(`OpeningsStatus`), but **none of these has been confirmed on a car yet**: only possible values are taken, the doors only when the
+getter agrees with the confirmed reading of the driver's door, and the locks only when all four doors say the same.
 
 ## Device types
 

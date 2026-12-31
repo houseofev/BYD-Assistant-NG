@@ -72,6 +72,15 @@ class PhoneLinkSessionTest {
             return PhoneStatus("removed")
         }
 
+        val places = mutableListOf<Triple<String, String, Boolean>>()
+        var placeAnswer = PhoneStatus("going")
+
+        override fun onPlace(text: String, name: String, save: Boolean): PhoneStatus {
+            hold?.await()
+            places += Triple(text, name, save)
+            return placeAnswer
+        }
+
         override fun passenger(packageName: String): PhoneStatus {
             onPassengerScreen += packageName
             return PhoneStatus("none", "This car has no passenger screen.")
@@ -85,6 +94,40 @@ class PhoneLinkSessionTest {
     private fun apkSession(max: Long = 1_000_000, free: Long = Long.MAX_VALUE) = PhoneLinkSession(
         PhoneLinkKind.APK, "<html>apk page</html>", seen, uploadDirectory = folder.root, maxApkBytes = max, freeBytes = { free }, code = CODE,
     )
+
+    private fun placeSession() = PhoneLinkSession(PhoneLinkKind.PLACE, "<html>place page</html>", seen, code = CODE)
+
+    private fun HttpResponse.state() = Json.parseToJsonElement(text()).jsonObject["state"]?.jsonPrimitive?.content
+
+    @Test
+    fun aPlaceIsHandedOnAsItWasPasted() {
+        val session = placeSession()
+        val go = session.handle(request("POST", "/place", """{"text":" https://maps.app.goo.gl/x \n","name":"","save":"false"}""".toByteArray()))
+        assertEquals(200, go.status)
+        assertEquals("going", go.state())
+        seen.placeAnswer = PhoneStatus("saved")
+        assertEquals("saved", session.handle(request("POST", "/place", """{"text":"شارع الحمرا","name":"Joe","save":"true"}""".toByteArray())).state())
+        assertEquals(listOf(Triple("https://maps.app.goo.gl/x", "", false), Triple("شارع الحمرا", "Joe", true)), seen.places)
+        // Why it did not work goes back to the phone.
+        seen.placeAnswer = PhoneStatus("failed", "No place in that.")
+        assertTrue(session.handle(request("POST", "/place", """{"text":"x"}""".toByteArray())).text().contains("No place in that."))
+    }
+
+    @Test
+    fun aPlaceNeedsTheCodeAndAPageOfItsOwn() {
+        val body = """{"text":"Beirut","save":"false"}""".toByteArray()
+        assertEquals(403, placeSession().handle(request("POST", "/place", body, code = null)).status)
+        assertEquals(403, placeSession().handle(request("POST", "/place", body, code = "000000")).status)
+        for (other in listOf(keySession(), apkSession())) assertEquals(404, other.handle(request("POST", "/place", body)).status)
+        val session = placeSession()
+        for (path in listOf("/key", "/apk", "/uninstall", "/passenger")) assertEquals(path, 404, session.handle(request("POST", path, body)).status)
+        assertEquals(404, session.handle(request("GET", "/apps")).status)
+        assertEquals(400, session.handle(request("POST", "/place", ByteArray(0))).status)
+        assertEquals(400, session.handle(request("POST", "/place", "Beirut".toByteArray())).status)
+        assertEquals(400, session.handle(request("POST", "/place", """{"text":"  "}""".toByteArray())).status)
+        assertEquals(400, session.handle(request("POST", "/place", body, length = PhoneLinkSession.MAX_PLACE_BYTES + 1)).status)
+        assertTrue(seen.places.isEmpty())
+    }
 
     /** A request as the page sends it: with the session's code, unless [code] says otherwise (null for none at all). */
     private fun request(

@@ -15,6 +15,10 @@ import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.gemini.ConversationController
 import com.bydassistantng.gemini.LiveConversationController
 import com.bydassistantng.gemini.TurnStatus
+import com.bydassistantng.phone.PhoneLink
+import com.bydassistantng.phone.PhoneLinkState
+import com.bydassistantng.routines.Routine
+import com.bydassistantng.routines.RoutineRunner
 import com.bydassistantng.timer.AssistantTimer
 import com.bydassistantng.timer.AssistantTimers
 import com.bydassistantng.update.UpdateManager
@@ -61,6 +65,8 @@ class HomeViewModel @Inject constructor(
     private val updateManager: UpdateManager,
     private val liveBroadcast: LiveBroadcast,
     private val assistantTimers: AssistantTimers,
+    private val routineRunner: RoutineRunner,
+    private val phoneLinkController: PhoneLink,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Idle)
@@ -78,6 +84,19 @@ class HomeViewModel @Inject constructor(
     fun cancelTimer(timer: AssistantTimer) {
         assistantTimers.cancel(timer.id)
     }
+
+    val routines: StateFlow<List<Routine>> = preferencesRepository.routines
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val runningRoutine: StateFlow<String?> = routineRunner.running
+
+    fun runRoutine(routine: Routine) {
+        viewModelScope.launch { routineRunner.run(routine) }
+    }
+
+    /** The pairing with a phone that wants to send a place. */
+    val phoneLink: StateFlow<PhoneLinkState> = phoneLinkController.state
+    fun startPhonePlace() = phoneLinkController.startPlace()
+    fun stopPhoneLink() = phoneLinkController.stop()
 
     val vehicleControlEnabled: StateFlow<Boolean> =
         preferencesRepository.vehicleControlEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CoreFeatures.VEHICLE_CONTROL_DEFAULT)

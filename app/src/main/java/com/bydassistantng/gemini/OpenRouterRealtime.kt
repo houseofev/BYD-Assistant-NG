@@ -103,6 +103,7 @@ object OpenRouterRealtime {
         schema.properties?.let { properties ->
             putJsonObject("properties") { properties.forEach { (name, property) -> put(name, jsonSchema(property)) } }
         }
+        schema.items?.let { put("items", jsonSchema(it)) }
         schema.required?.let { names -> putJsonArray("required") { names.forEach { add(JsonPrimitive(it)) } } }
     }
 

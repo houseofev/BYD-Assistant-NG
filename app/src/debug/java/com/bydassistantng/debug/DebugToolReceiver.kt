@@ -7,6 +7,7 @@ import com.bydassistantng.apps.AppLauncherTool
 import com.bydassistantng.apps.CloseAppTool
 import com.bydassistantng.cluster.ClusterOptions
 import com.bydassistantng.cluster.ClusterScreenTool
+import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.gemini.GeminiFunctionCall
 import com.bydassistantng.media.MediaControlTool
 import com.bydassistantng.media.PlayMediaTool
@@ -14,6 +15,10 @@ import com.bydassistantng.media.PlaybackFollowUp
 import com.bydassistantng.passenger.PassengerScreenTool
 import com.bydassistantng.util.AppLogger
 import com.bydassistantng.gemini.VehicleFunctionDispatcher
+import com.bydassistantng.routines.EntryRoutines
+import com.bydassistantng.routines.RoutineRunner
+import com.bydassistantng.routines.RunRoutineTool
+import com.bydassistantng.routines.SaveRoutineTool
 import com.bydassistantng.timer.AssistantTimers
 import com.bydassistantng.timer.RunningTimersTool
 import com.bydassistantng.timer.SetTimerTool
@@ -40,6 +45,9 @@ import kotlinx.serialization.json.jsonObject
 internal interface VehicleReadEntryPoint {
     fun vehicleController(): ShellHelperVehicleController
     fun timers(): AssistantTimers
+    fun preferences(): PreferencesRepository
+    fun routineRunner(): RoutineRunner
+    fun entryRoutines(): EntryRoutines
 }
 
 /**
@@ -118,6 +126,16 @@ class DebugToolReceiver : BroadcastReceiver() {
                     }
                     RunningTimersTool.FUNCTION_NAME ->
                         RunningTimersTool.handle(call, EntryPointAccessors.fromApplication(app, VehicleReadEntryPoint::class.java).timers())
+                    RunRoutineTool.FUNCTION_NAME -> {
+                        val entry = EntryPointAccessors.fromApplication(app, VehicleReadEntryPoint::class.java)
+                        runBlocking { RunRoutineTool.handle(call, entry.preferences(), entry.routineRunner()) { } }
+                    }
+                    SaveRoutineTool.FUNCTION_NAME -> {
+                        val entry = EntryPointAccessors.fromApplication(app, VehicleReadEntryPoint::class.java)
+                        runBlocking { SaveRoutineTool.handle(app, call, entry.preferences()) { } }
+                    }
+                    // As if the car had just woken, for the routines that run as the driver gets in.
+                    "entry_routines" -> EntryPointAccessors.fromApplication(app, VehicleReadEntryPoint::class.java).entryRoutines().onWake()
                     SetDriveModeTool.FUNCTION_NAME -> {
                         // What the model's call does once the conversation has checked the setting and vehicle control (so: parked,
                         // someone in the car). The answer logged is the one the model would be given.

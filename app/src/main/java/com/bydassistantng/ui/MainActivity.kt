@@ -109,6 +109,7 @@ private fun AppRoot(openUpdates: Boolean, viewModel: MainViewModel = hiltViewMod
         )
         Screen.HOME -> HomeScreen(
             onOpenSettings = { viewModel.navigateTo(Screen.SETTINGS) },
+            onOpenRoutines = { viewModel.openSettings(SettingsCategory.ROUTINES) },
             onOpenUpdates = {
                 updatesFrom = Screen.HOME
                 viewModel.navigateTo(Screen.UPDATES)

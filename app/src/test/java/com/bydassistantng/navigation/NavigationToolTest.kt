@@ -120,4 +120,18 @@ class NavigationToolTest {
         assertEquals("com.example.navi", NavigationTool.nameOf("com.example.navi", " "))
         assertEquals("com.example.navi", NavigationTool.nameOf("com.example.navi", null))
     }
+
+    @Test
+    fun wazeIsGivenItsOwnLinksAndNobodyElseIs() {
+        assertEquals(
+            listOf("waze://?ll=33.8938%2C35.5018&navigate=yes", "https://waze.com/ul?ll=33.8938%2C35.5018&navigate=yes"),
+            NavigationTool.ownLinks("com.waze", "33.8938, 35.5018"),
+        )
+        assertEquals("waze://?q=Hamra%20Street%20%26%20Co&navigate=yes", NavigationTool.ownLinks("com.waze", "Hamra Street & Co").first())
+        assertEquals(emptyList<String>(), NavigationTool.ownLinks("com.google.android.apps.maps", "33.8938,35.5018"))
+        // Chosen in Settings it goes first; left to the app, it stays behind the usual ones.
+        val apps = listOf("com.google.android.apps.maps", "com.waze")
+        assertEquals(apps, NavigationTool.tryOrder(apps))
+        assertEquals(apps.reversed(), NavigationTool.tryOrder(apps, chosen = "com.waze"))
+    }
 }

@@ -5,14 +5,12 @@ import com.bydassistantng.R
 import com.bydassistantng.gemini.GeminiFunctionCall
 import com.bydassistantng.gemini.GeminiFunctionDeclaration
 import com.bydassistantng.gemini.GeminiSchema
-import com.bydassistantng.gemini.mediaActionText
 import com.bydassistantng.media.MediaControlTool
+import com.bydassistantng.routines.CommandLabels
 import com.bydassistantng.util.AppLanguage
 import com.bydassistantng.vehicle.CommandLookup
 import com.bydassistantng.vehicle.VehicleCommand
 import com.bydassistantng.vehicle.VehicleCommandRegistry
-import com.bydassistantng.vehicle.VehicleParameter
-import com.bydassistantng.vehicle.labelFor
 import com.bydassistantng.vehicle.setting
 import com.bydassistantng.vehicle.valuesText
 import kotlinx.serialization.json.JsonObject
@@ -158,18 +156,8 @@ object SetTimerTool {
 
     private fun labelFor(context: Context, work: TimerRequest.Work): String = when (work) {
         is TimerRequest.Work.Ring -> work.word.ifEmpty { AppLanguage.string(context, R.string.timer_name) }
-        is TimerRequest.Work.Media -> AppLanguage.string(context, R.string.banner_media, mediaActionText(context, work.action))
-        is TimerRequest.Work.Car -> {
-            val name = work.command.labelFor(AppLanguage.locale(context).language)
-            val value = when {
-                work.value.equals("on", ignoreCase = true) -> AppLanguage.string(context, R.string.timer_value_on)
-                work.value.equals("off", ignoreCase = true) -> AppLanguage.string(context, R.string.timer_value_off)
-                // A number says itself in every language. The other words are the model's own English ones, and are left out.
-                work.command.parameter is VehicleParameter.Range -> work.value
-                else -> null
-            }
-            if (value == null) name else "$name: $value"
-        }
+        is TimerRequest.Work.Media -> CommandLabels.media(context, work.action)
+        is TimerRequest.Work.Car -> CommandLabels.command(context, work.command, work.value)
     }
 }
 

@@ -120,6 +120,20 @@ through the exterior speaker or change the drive mode.
   ended, for up to three hours, while the car stays on. The home screen counts down each one, with a cross to stop it; or ask
   how long is left, or to cancel it. Windows, the sunshade, the trunk and the screen are not moved on a timer, because
   somebody could be in the way.
+- **Routines** (the *Routines* button on the home screen, or *Settings → Routines*): several things under a name of your own,
+  done when you say it or touch it. Make one by hand, or by voice: "when I say cool it down, put the A/C on 19 and the seat
+  ventilation on high". A step can wait ("turn the defrost off after 10 minutes"). A routine can also **run by itself when you
+  get in**: always, or only when it is hot or cold enough outside. What moves (windows, the sunshade, the trunk, the screen)
+  is never done late or by itself.
+- **Ask about the car**: "how much battery do I have?", "how far can I drive?", "did I leave a window open?", "is the car
+  locked?", besides the tyres, the temperature and the air quality. What your car does not report, the assistant says it cannot
+  tell. These readings have not been confirmed on many cars: *Settings → Car → What the car reports* shows them, to compare
+  with the dashboard once.
+- **Send a place from your phone** (*Send from phone* on the home screen, or in *Settings → Car*): scan the code and paste a
+  link from Google Maps, Apple Maps or Waze, or type an address. The car opens the route in the maps app you chose under
+  *Settings → Car → Navigation app*, or keeps the place among your favorites.
+- **What you can say** (*Settings → What you can say*): everything the assistant can do, with examples, and every control of the
+  car with its values. It can be searched, and marks what is switched off or not on your car.
 - **Your name** (*Settings → Assistant*): tell the assistant what to call you. It says the name in its greeting and now
   and then in its answers, and the home screen greets you by it.
 

@@ -46,6 +46,9 @@ import com.bydassistantng.data.SecureCredentials
 import com.bydassistantng.util.AppLanguage
 import com.bydassistantng.media.PlayMediaTool
 import com.bydassistantng.media.PlaybackFollowUp
+import com.bydassistantng.routines.RoutineRunner
+import com.bydassistantng.routines.RunRoutineTool
+import com.bydassistantng.routines.SaveRoutineTool
 import com.bydassistantng.timer.AssistantTimers
 import com.bydassistantng.timer.RunningTimersTool
 import com.bydassistantng.timer.SetTimerTool
@@ -224,6 +227,7 @@ class LiveConversationController @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val memory: MemoryRepository,
     private val timers: AssistantTimers,
+    private val routineRunner: RoutineRunner,
     // Present only in debug builds (see [DriveModeSwitch]).
     driveModes: Optional<DriveModeSwitch>,
     @ApplicationContext private val context: Context,
@@ -249,6 +253,7 @@ class LiveConversationController @Inject constructor(
     private var languageForSession = AssistantLanguage.AUTO
     private var dialectForSession = ArabicDialect.MATCH
     private var userNameForSession = ""
+    private var routinesForSession: List<String> = emptyList()
     private var webSearchForSession = false
     private var voiceForSession: String? = null
     private var searchBlockedUntilMs = 0L
@@ -583,6 +588,7 @@ class LiveConversationController @Inject constructor(
         vehicleControlEnabledForSession = preferencesRepository.vehicleControlEnabled.first()
         dialectForSession = preferencesRepository.arabicDialect.first()
         userNameForSession = preferencesRepository.userName.first()
+        routinesForSession = preferencesRepository.routines.first().map { it.name }
         // Off while a recent session showed the server refusing it (see [searchBlockedUntilMs]).
         webSearchSwitchOnForSession = preferencesRepository.webSearchEnabled.first()
         // Google Search is a tool Google runs itself: only its own Live API has it (an OpenRouter session ends if it is asked for).
@@ -823,6 +829,7 @@ class LiveConversationController @Inject constructor(
             driveModeOptions = DriveModeControl.modesOf(DriveModeControl.route()),
             favoritePlaces = favoritePlacesForSession,
             timers = true,
+            routines = routinesForSession,
         )
         sessionInstruction = GeminiContent(
             parts = listOf(
@@ -1043,6 +1050,7 @@ class LiveConversationController @Inject constructor(
                                 AppLogger.log(TAG, "User stopped speaking — ending the turn (${endpointer.summary()}, sent $chunksThisTurn audio chunks${levelGateNote()})")
                                 VehicleFunctionDispatcher.newUserTurn()
                                 timers.newUserTurn()
+                                routineRunner.newUserTurn()
                                 stopListening()
                             }
                         }
@@ -1521,6 +1529,10 @@ class LiveConversationController @Inject constructor(
                             .also { set?.let { label -> report(TurnStatus.DispatchingCommand(AppLanguage.string(context, R.string.timer_set, label))) } }
                     } else if (call.name == RunningTimersTool.FUNCTION_NAME) {
                         RunningTimersTool.handle(call, timers)
+                    } else if (call.name == RunRoutineTool.FUNCTION_NAME) {
+                        RunRoutineTool.handle(call, preferencesRepository, routineRunner) { report(TurnStatus.DispatchingCommand(it)) }
+                    } else if (call.name == SaveRoutineTool.FUNCTION_NAME) {
+                        SaveRoutineTool.handle(context, call, preferencesRepository) { report(TurnStatus.DispatchingCommand(it)) }
                     } else {
                         VehicleFunctionDispatcher.dispatch(call, vehicleControlEnabledForSession, vehicleController, context, cluster = clusterForSession) { displayName ->
                             report(TurnStatus.DispatchingCommand(displayName))

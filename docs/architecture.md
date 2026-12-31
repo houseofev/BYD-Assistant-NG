@@ -20,6 +20,8 @@ A short tour for contributors. For the vehicle side, see [byd-internals](byd-int
 | `passenger/` | The passenger screen: the tool, the helper command that runs it as the shell user, and the parsing of what the system reports (apps, backlight, brightness) |
 | `cluster/` | Experimental: the tool, helper command, parsing and the availability check for putting an app on the instrument cluster |
 | `timer/` | Doing something after a delay: the running timers (`AssistantTimers`) and the two functions the model sets, lists and cancels them with (`SetTimerTool`, `RunningTimersTool`) |
+| `routines/` | Several things under one name: what may be in one and how they are stored (`Routines`), running one (`RoutineRunner`), running those set for it as the driver gets in (`EntryRoutines`), the model's two functions (`RunRoutineTool`, `SaveRoutineTool`), and what every command and value is called on the screens (`CommandLabels`) |
+| `commands/` | `CommandGuide`: what the *What you can say* page lists. The car's controls come from the registry; everything else has an entry, and `CommandGuideTest` fails when a function the assistant has is in neither |
 | `wake/` | The wake word: reading a typed phrase into sounds (`WakePhrase`), the engine that listens for them (`WakeWordEngine`, sherpa-onnx) and the thread that feeds it the microphone (`WakeWordListener`) |
 | `phone/` | The pairing with a phone: the page the car serves for typing an API key or sending an APK (`PhoneLink`, `PhoneLinkSession`, `PhonePages`), the few lines of HTTP under it (`LanHttpServer`), what keeps a key unreadable on the Wi-Fi (`OneTimePad`), the QR code (`QrCode`) and the install (`PhoneApkInstaller`) |
 | `ui/` | The screens: home, the first-time setup (`OnboardingScreen`: a list of steps beside the current one, with Back/Skip/Next; the microphone and the Gemini key are required, the rest can be skipped), settings, about (Jetpack Compose). `ui/theme` is the one palette for the whole app; the settings are a list of groups (`SettingsCategory`) with the chosen group's page beside it (`SettingsScreen`, with one pane per group in `SettingsPanes*`) and a search over all of them; `ui/settings/SettingsComponents` holds the card/row/switch/stepper/dialog pieces those pages are built from; `ui/TapSound` gives Compose taps the system tap sound |
@@ -83,7 +85,7 @@ QR code (`QrCode`, drawn by `QrImage`). The page itself is one file from `PhoneP
 while its code is shown: the key dialog (setup and *Settings → Assistant*) and the *Install APK* page of the settings start it
 and stop it.
 
-- The page is at the car's address and a port of its own (`PhoneLink`: 8765 and 8766 for the two keys, 8767 for APKs, a
+- The page is at the car's address and a port of its own (`PhoneLink`: 8765 and 8766 for the two keys, 8767 for APKs, 8768 for a place, a
   free one when that is taken), with nothing after it, so the address can be typed. What a request needs is the session's
   six-digit code, in a header: the page has it from the fragment of the scanned address, or asks for it when the address was
   typed. A request also has to come from a local address and from the first device that came with the code, and five wrong
@@ -104,6 +106,10 @@ and stop it.
   looks the package up again and refuses a system app or this app, whoever asks. On the phone the apps are tiles in a
   sheet over the page; their icons are fetched by the script with the code and shown from memory, since a picture named
   in the page could not send the code.
+
+- A place comes as whatever was copied out of a maps app: `SharedPlaces` reads the links of Google Maps, Apple Maps and Waze, `geo:`
+  links, coordinates and plain addresses, and `ShortLinks` finds out where a short link leads, from one maps service to
+  another and nowhere else. Then it goes the way a spoken destination goes (`NavigationTool`), or into the favorite places.
 
 What a stranger on the network can and cannot do is written out in [SECURITY.md](../SECURITY.md#the-pages-for-a-phone).
 
@@ -148,6 +154,21 @@ user is there to hear it; what moves (windows, sunshade, trunk, screen) is refus
   one already running.
 - `WheelKeyService` shows what became of a timer on the banner, and `HomeScreen` counts down the ones that are running.
 - `DebugToolReceiver` runs both functions without a conversation: `--es tool set_timer --es args '{"in_seconds":20,…}'`.
+
+## Routines
+
+A routine is a name and a list of steps, each one a function the model could call with its setting and value. They are kept as
+JSON in the preferences, made by hand (*Settings → Routines*) or by the model (`save_routine`); both go through `Routines.save`,
+which refuses what the car does not have and what moves where nobody may be looking.
+
+- `RoutineRunner` sends the steps one after the other through `VehicleFunctionDispatcher`. A step that waits becomes a timer
+  (`AssistantTimers`), to be seen and stopped like any other. A step that fails does not stop the rest, and is named in the answer
+  or on the banner.
+- The model is told the names only (`run_routine`), at the start of a conversation. One saved during it is found by its name as well.
+- `EntryRoutines` hears of a wake where the greeting does (`BootReceiver`, `SelfStart`) and reads the same seat and door
+  ([driver-presence.md](byd-internals/driver-presence.md)), but does not depend on the greeting. It asks the car nothing unless a
+  routine is set to run that way.
+- `DebugToolReceiver` runs them too: `run_routine`, `save_routine`, and `entry_routines` for a wake.
 
 ## Talking over the assistant
 

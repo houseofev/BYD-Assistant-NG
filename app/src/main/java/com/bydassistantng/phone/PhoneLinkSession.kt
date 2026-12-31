@@ -8,9 +8,18 @@ import java.io.IOException
 import java.net.InetAddress
 import java.security.MessageDigest
 import java.security.SecureRandom
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 /** What a session is for: the phone sends the car an API key, or APKs to install (and looks after the apps that are there). */
-internal enum class PhoneLinkKind { KEY, APK }
+enum class PhoneLinkKind {
+    KEY,
+    APK,
+
+    /** The phone sends a place to go to, or to keep as a favorite. */
+    PLACE,
+}
 
 /** An app on the car, as the page of an APK session lists it. */
 internal data class PhoneApp(
@@ -95,6 +104,9 @@ internal class PhoneLinkSession(
         /** Enables [packageName] on the passenger screen: `enabled`, `none` (the car has no such screen) or `failed` with why. */
         fun passenger(packageName: String): PhoneStatus = PhoneStatus("failed")
 
+        /** A place arrived: [text] is a maps link or an address. `going`, `saved` (under [name], when [save]) or `failed` with why. */
+        fun onPlace(text: String, name: String, save: Boolean): PhoneStatus = PhoneStatus("failed")
+
         /** Too many wrong codes: nothing more is taken, and the page should come down. */
         fun onLocked() {}
     }
@@ -117,6 +129,7 @@ internal class PhoneLinkSession(
             request.method == "GET" && what == "status" -> true
             request.method == "POST" && what == "key" -> kind == PhoneLinkKind.KEY
             request.method == "POST" && what == "apk" -> kind == PhoneLinkKind.APK
+            request.method == "POST" && what == "place" -> kind == PhoneLinkKind.PLACE
             request.method == "GET" && (what == "apps" || what == "icon") -> kind == PhoneLinkKind.APK
             request.method == "POST" && (what == "uninstall" || what == "passenger") -> kind == PhoneLinkKind.APK
             else -> false
@@ -127,6 +140,7 @@ internal class PhoneLinkSession(
             "status" -> HttpResponse.json(200, events.status().json())
             "key" -> takeKey(request)
             "apk" -> takeApk(request)
+            "place" -> takePlace(request)
             "apps" -> HttpResponse.json(200, appsJson(events.apps()))
             "icon" -> named(request)?.let(events::icon)?.let { HttpResponse(200, "image/png", it) } ?: NOT_FOUND
             "uninstall" -> change(request, events::uninstall)
@@ -217,6 +231,20 @@ internal class PhoneLinkSession(
         return HttpResponse.json(if (saved) 200 else 500, ok(saved))
     }
 
+    private fun takePlace(request: HttpRequest): HttpResponse {
+        if (request.contentLength <= 0 || request.contentLength > MAX_PLACE_BYTES) return HttpResponse.json(400, ok(false))
+        val sent = runCatching { Json.parseToJsonElement(String(request.body.readBytes())).jsonObject }.getOrNull() ?: return HttpResponse.json(400, ok(false))
+        fun text(key: String) = (sent[key] as? JsonPrimitive)?.content?.trim().orEmpty()
+        val place = text("text")
+        if (place.isEmpty()) return HttpResponse.json(400, ok(false))
+        if (!changing.compareAndSet(false, true)) return HttpResponse.json(409, ok(false, "busy"))
+        return try {
+            HttpResponse.json(200, events.onPlace(place, text("name"), save = text("save") == "true").json())
+        } finally {
+            changing.set(false)
+        }
+    }
+
     private fun takeApk(request: HttpRequest): HttpResponse {
         val directory = uploadDirectory ?: return NOT_FOUND
         val length = request.contentLength
@@ -277,6 +305,9 @@ internal class PhoneLinkSession(
         const val MAX_WRONG_CODES = 5
 
         private const val MAX_PACKAGE_NAME = 255
+
+        /** A maps link can be long, but not this long. */
+        const val MAX_PLACE_BYTES = 16_384L
 
         // The page runs its own script and talks to nothing but the car; nothing else may be loaded into it. The one kind of
         // picture is an app's icon, which the script fetches from the car with the code and shows from memory (`blob:`).

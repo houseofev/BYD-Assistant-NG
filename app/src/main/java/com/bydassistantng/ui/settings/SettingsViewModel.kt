@@ -29,6 +29,7 @@ import com.bydassistantng.gemini.FailureKind
 import com.bydassistantng.gemini.LiveModel
 import com.bydassistantng.gemini.LiveModelsResult
 import com.bydassistantng.gemini.OpenRouterCatalog
+import com.bydassistantng.gemini.SwitchableFeature
 import com.bydassistantng.gemini.UserMessages
 import com.bydassistantng.greeting.GreetingCoordinator
 import com.bydassistantng.memory.AddOutcome
@@ -42,17 +43,25 @@ import com.bydassistantng.navigation.FavoritePlace
 import com.bydassistantng.navigation.NavigationApp
 import com.bydassistantng.navigation.NavigationTool
 import com.bydassistantng.navigation.SavePlaceResult
+import com.bydassistantng.routines.Routine
+import com.bydassistantng.routines.RoutineRunner
+import com.bydassistantng.routines.SaveRoutineResult
 import com.bydassistantng.service.WheelKeyService
 import com.bydassistantng.update.UpdateChannel
 import com.bydassistantng.update.UpdateManager
 import com.bydassistantng.update.UpdateState
 import com.bydassistantng.util.AppLanguage
 import com.bydassistantng.util.AppLanguageChoice
+import com.bydassistantng.util.AppLogger
 import com.bydassistantng.util.WheelKeys
 import com.bydassistantng.vehicle.DriveModeControl
 import com.bydassistantng.vehicle.DriveModeRoute
 import com.bydassistantng.vehicle.DriveModeSwitch
+import com.bydassistantng.vehicle.EnergyStatus
+import com.bydassistantng.vehicle.OpeningsStatus
 import com.bydassistantng.vehicle.ShellHelperVehicleController
+import com.bydassistantng.vehicle.VehicleDispatchResult
+import com.bydassistantng.vehicle.VehicleQuery
 import com.bydassistantng.wake.WakeModel
 import com.bydassistantng.wake.WakePhrase
 import com.bydassistantng.wake.WakeSensitivity
@@ -74,6 +83,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Optional
 import javax.inject.Inject
+import kotlinx.coroutines.flow.combine
 
 private const val KEY_CAPTURE_TIMEOUT_MS = 60_000L
 
@@ -132,6 +142,7 @@ class SettingsViewModel @Inject constructor(
     private val phoneLinkController: PhoneLink,
     private val carAppsSource: CarApps,
     private val wakeWordListener: WakeWordListener,
+    private val routineRunner: RoutineRunner,
     exteriorSpeaker: Optional<ExteriorSpeaker>,
     driveModes: Optional<DriveModeSwitch>,
 ) : ViewModel() {
@@ -445,6 +456,58 @@ class SettingsViewModel @Inject constructor(
     fun navigationAppName(packageName: String): String = NavigationTool.nameOf(context, packageName)
 
     /** The places the user goes to by name, as they are kept on the car. */
+    val routines: StateFlow<List<Routine>> = preferencesRepository.routines
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The name of the routine that is being run just now. */
+    val runningRoutine: StateFlow<String?> = routineRunner.running
+
+    fun saveRoutine(routine: Routine, replacing: String?, onResult: (SaveRoutineResult) -> Unit) {
+        viewModelScope.launch { onResult(preferencesRepository.saveRoutine(routine, replacing)) }
+    }
+
+    fun deleteRoutine(name: String) {
+        viewModelScope.launch { preferencesRepository.deleteRoutine(name) }
+    }
+
+    fun runRoutine(routine: Routine) {
+        viewModelScope.launch { routineRunner.run(routine) }
+    }
+
+    private val _carStatus = MutableStateFlow(CarStatusReading())
+
+    /** The battery, the doors and the windows as last read from the car on this page. */
+    val carStatus: StateFlow<CarStatusReading> = _carStatus.asStateFlow()
+
+    fun readCarStatus() {
+        if (_carStatus.value.reading) return
+        _carStatus.value = CarStatusReading(reading = true)
+        viewModelScope.launch(Dispatchers.IO) {
+            val energy = carLink.query(VehicleQuery.ENERGY)
+            val openings = carLink.query(VehicleQuery.OPENINGS)
+            AppLogger.log("CarStatus", "energy: $energy; openings: $openings")
+            fun note(result: VehicleDispatchResult) = (result as? VehicleDispatchResult.Success)?.note
+            val read = CarStatusReading(note(energy)?.let { EnergyStatus.parse(it) }, note(openings)?.let { OpeningsStatus.parse(it) })
+            _carStatus.value = if (read.energy != null || read.openings != null) read else CarStatusReading(failure = (energy as? VehicleDispatchResult.Failure)?.error?.name ?: "?")
+        }
+    }
+
+    /** Which of the switchable features can be used now, for the list of what you can say. */
+    val guideFeatures: StateFlow<Map<SwitchableFeature, GuideFeature>> = combine(
+        combine(preferencesRepository.vehicleControlEnabled, preferencesRepository.longTermMemoryEnabled, preferencesRepository.webSearchEnabled) { a, b, c -> Triple(a, b, c) },
+        combine(preferencesRepository.exteriorSpeakerEnabled, preferencesRepository.driveModesEnabled, preferencesRepository.clusterScreenEnabled) { a, b, c -> Triple(a, b, c) },
+    ) { (car, memory, search), (speaker, modes, cluster) ->
+        fun state(on: Boolean, here: Boolean = true) = if (!here) GuideFeature.ABSENT else if (on) GuideFeature.ON else GuideFeature.OFF
+        mapOf(
+            SwitchableFeature.VEHICLE_CONTROL to state(car),
+            SwitchableFeature.LONG_TERM_MEMORY to state(memory),
+            SwitchableFeature.WEB_SEARCH to state(search),
+            SwitchableFeature.EXTERIOR_SPEAKER to state(speaker && car, exteriorSpeakerSupported),
+            SwitchableFeature.DRIVE_MODES to state(modes && car, driveModesSupported),
+            SwitchableFeature.CLUSTER_SCREEN to state(cluster && car, clusterSupported),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     val favoritePlaces: StateFlow<List<FavoritePlace>> = preferencesRepository.favoritePlaces
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -627,6 +690,9 @@ class SettingsViewModel @Inject constructor(
 
     /** Shows the code a phone scans to send an APK. */
     fun startPhoneInstall() = phoneLinkController.startInstall()
+
+    /** Shows the code a phone scans to send a place. */
+    fun startPhonePlace() = phoneLinkController.startPlace()
 
     fun stopPhoneLink() = phoneLinkController.stop()
 

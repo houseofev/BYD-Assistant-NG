@@ -51,6 +51,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.bydassistantng.R
 import com.bydassistantng.apps.CarApp
 import com.bydassistantng.apps.CarApps
+import com.bydassistantng.phone.PhoneLinkKind
 import com.bydassistantng.phone.PhoneLinkState
 import com.bydassistantng.phone.PhoneStep
 import com.bydassistantng.ui.AppAlertDialog
@@ -66,7 +67,7 @@ import com.bydassistantng.ui.phoneLinkStatus
 internal fun InstallPane(viewModel: SettingsViewModel) {
     val link by viewModel.phoneLink.collectAsState()
     // A pairing for a key (the Assistant page's) is not this page's to show.
-    val state = if (link is PhoneLinkState.Active && (link as PhoneLinkState.Active).forKey) PhoneLinkState.Off else link
+    val state = if ((link as? PhoneLinkState.Active)?.kind.let { it != null && it != PhoneLinkKind.APK }) PhoneLinkState.Off else link
     DisposableEffect(Unit) { onDispose { viewModel.stopPhoneLink() } }
 
     val apps by viewModel.carApps.collectAsState()

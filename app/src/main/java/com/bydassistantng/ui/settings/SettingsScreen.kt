@@ -62,6 +62,7 @@ import com.bydassistantng.ui.rememberWheelServiceSetup
 import com.bydassistantng.update.UpdateState
 import com.bydassistantng.util.CarVoiceAssistant
 import com.bydassistantng.util.DilinkAutoStart
+import com.bydassistantng.vehicle.VehicleCommandRegistry
 
 /** Below this width the list of groups and the group beside it become two pages. */
 private val SPLIT_FROM = 840.dp
@@ -132,6 +133,8 @@ fun SettingsScreen(
                 if ((needsAttention[cat] ?: 0) > 0) stringResource(R.string.status_needs_attention) else stringResource(R.string.status_all_set)
             }
             SettingsCategory.INSTALL -> stringResource(R.string.status_install)
+            SettingsCategory.ROUTINES -> stringResource(R.string.status_routines, viewModel.routines.collectAsState().value.size.toString())
+            SettingsCategory.COMMANDS -> stringResource(R.string.status_commands, VehicleCommandRegistry.known.size.toString())
             SettingsCategory.APP ->
                 if (updateState is UpdateState.Available) {
                     stringResource(R.string.status_update_available)
@@ -179,6 +182,8 @@ fun SettingsScreen(
                     SettingsCategory.SOUND -> SoundPane(viewModel)
                     SettingsCategory.CAR -> CarPane(viewModel, wheelSetup, carVoice, selfStart)
                     SettingsCategory.INSTALL -> InstallPane(viewModel)
+                    SettingsCategory.ROUTINES -> RoutinesPane(viewModel)
+                    SettingsCategory.COMMANDS -> CommandsPane(viewModel)
                     SettingsCategory.APP -> AppPane(viewModel, onOpenUpdates, onOpenAbout, onOpenAppLog, onOpenCrashLog, onRunSetup)
                 }
             }
@@ -350,6 +355,11 @@ private fun searchIndex(viewModel: SettingsViewModel, hasCarVoice: Boolean): Lis
     add(SettingsCategory.ASSISTANT, apiKeyTitle(service))
     if (service == LiveService.OPENROUTER) add(SettingsCategory.ASSISTANT, R.string.live_model_title)
     add(SettingsCategory.INSTALL, R.string.install_title)
+    add(SettingsCategory.ROUTINES, R.string.routines_title)
+    add(SettingsCategory.ROUTINES, R.string.routine_when)
+    add(SettingsCategory.COMMANDS, R.string.settings_section_commands)
+    add(SettingsCategory.CAR, R.string.place_phone_title)
+    add(SettingsCategory.CAR, R.string.car_status_title)
     add(SettingsCategory.INSTALL, R.string.group_apps)
     add(SettingsCategory.INSTALL, R.string.apps_uninstall_search)
     add(SettingsCategory.ASSISTANT, R.string.name_title)

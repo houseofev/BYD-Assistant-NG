@@ -165,6 +165,8 @@ object SelfStart {
         val app = context.applicationContext
         runCatching { EntryPointAccessors.fromApplication(app, BootEntryPoint::class.java).greeting().onWake() }
             .onFailure { AppLogger.logError(TAG, "Could not tell the greeting that the car is on", it) }
+        runCatching { EntryPointAccessors.fromApplication(app, BootEntryPoint::class.java).entryRoutines().onWake() }
+            .onFailure { AppLogger.logError(TAG, "Could not tell the routines that the car is on", it) }
         // Off the main thread: it may wait a few seconds to see whether the wheel button's service binds by itself.
         Thread { WheelKeys.ensureServiceRunning(app, atWake = true) }.start()
         keepWatch(app)

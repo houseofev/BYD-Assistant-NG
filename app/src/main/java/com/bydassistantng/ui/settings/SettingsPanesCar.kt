@@ -28,6 +28,7 @@ import com.bydassistantng.navigation.FavoritePlace
 import com.bydassistantng.navigation.FavoritePlaces
 import com.bydassistantng.ui.AppAlertDialog
 import com.bydassistantng.ui.CarVoiceAssistantSetup
+import com.bydassistantng.ui.PhonePlaceDialog
 import com.bydassistantng.ui.SelfStartSetup
 import com.bydassistantng.ui.WheelServiceSetup
 import com.bydassistantng.ui.findActivity
@@ -86,6 +87,19 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
     var showLimitChoice by remember { mutableStateOf(false) }
     var showNavigationChoice by remember { mutableStateOf(false) }
     val favoritePlaces by viewModel.favoritePlaces.collectAsState()
+    val carStatus by viewModel.carStatus.collectAsState()
+    val phoneLink by viewModel.phoneLink.collectAsState()
+    var showPhonePlace by remember { mutableStateOf(false) }
+    if (showPhonePlace) {
+        PhonePlaceDialog(
+            phoneLink,
+            onRetry = { viewModel.startPhonePlace() },
+            onDismiss = {
+                showPhonePlace = false
+                viewModel.stopPhoneLink()
+            },
+        )
+    }
     val carLocating by viewModel.carLocating.collectAsState()
     var placeDialog by remember { mutableStateOf<PlaceDialog?>(null) }
     // The location permission is asked for only here, when the user wants where the car is now; refused, the Car Link is tried.
@@ -265,6 +279,7 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
                     onCheckedChange = { on -> if (on) showVehicleControlWarning = true else viewModel.setVehicleControlEnabled(false) },
                 )
             }
+            if (vehicleControlEnabled) carStatusRows(carStatus, onRead = viewModel::readCarStatus)
         }
 
         SettingsSection(stringResource(R.string.group_navigation)) {
@@ -274,6 +289,21 @@ internal fun CarPane(viewModel: SettingsViewModel, wheelSetup: WheelServiceSetup
                     subtitle = stringResource(R.string.navigation_app_hint),
                     value = navigationAppName.ifEmpty { automaticLabel },
                     onClick = { showNavigationChoice = true },
+                )
+            }
+            row {
+                SettingRow(
+                    title = stringResource(R.string.place_phone_title),
+                    subtitle = stringResource(R.string.page_place_intro),
+                    trailing = {
+                        SettingButton(
+                            label = stringResource(R.string.install_show_code),
+                            onClick = {
+                                viewModel.startPhonePlace()
+                                showPhonePlace = true
+                            },
+                        )
+                    },
                 )
             }
             row {

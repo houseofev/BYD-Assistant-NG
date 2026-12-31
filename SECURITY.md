@@ -104,20 +104,20 @@ differently, which is what that check is for.
 
 ## The pages for a phone
 
-Two things can be done from a phone on the same Wi-Fi as the car: typing an API key (*Enter it on your phone*, in the setup
-and in *Settings → Assistant*) and sending an APK to install (*Settings → Install APK*). For either, the app serves one small
-page from the car and shows its address as a QR code. This is the one place the app listens on the network, so here is
+Three things can be done from a phone on the same Wi-Fi as the car: typing an API key (*Enter it on your phone*, in the setup
+and in *Settings → Assistant*), sending an APK to install (*Settings → Install APK*) and sending a place to go to (*Send from
+phone*, on the home screen and in *Settings → Car*). For each, the app serves one small page from the car and shows its address as a QR code. This is the one place the app listens on the network, so here is
 exactly what it does:
 
 - **Only while the code is on the screen.** The page is put up when its code is shown and taken down when the dialog or the
-  page of settings is left, when *Stop* is pressed, a minute after a key has arrived, or after 10 minutes (a key) or 30 (APKs)
+  page of settings is left, when *Stop* is pressed, a minute after a key has arrived, or after 10 minutes (a key, a place) or 30 (APKs)
   of nobody using it. Nothing listens the rest of the time.
 - **A plain address, and a code to use it.** The page's address is the car's address and a port, with nothing after it:
-  8765 for a Gemini key, 8766 for an OpenRouter key, 8767 for APKs (another port if something else on the head unit has that
+  8765 for a Gemini key, 8766 for an OpenRouter key, 8767 for APKs, 8768 for a place (another port if something else on the head unit has that
   one). What lets a phone in is a six-digit code made for that one showing. The QR code carries it in the part of the
-  address after `#`, which a browser does not send and the page takes out of the address bar; the *Install APK* screen also
-  shows it, for a phone whose owner typed the address by hand, and the page then asks for it. The page itself holds only its
-  words and is given to any device on the local network, but everything it can do (send a key, send an APK, list the apps
+  address after `#`, which a browser does not send and the page takes out of the address bar; the *Install APK* screen and
+  the dialog for a place also show it, for a phone whose owner typed the address by hand, and the page then asks for it. The page itself holds only its
+  words and is given to any device on the local network, but everything it can do (send a key, send an APK, send a place, list the apps
   on the car, uninstall one, enable one on the passenger screen, ask how things stand) is refused without the code. Requests from an address that is not on a local network are answered as if nothing
   were there, code or not.
 - **Five wrong codes and the page is gone.** The page is taken down after five wrong codes, and a new code is made only when
@@ -139,6 +139,11 @@ exactly what it does:
   car, never this app. What the phone sends is only a package's name; it is looked up among the installed apps and has to
   have the shape of a package name before it goes into a command. The phone's page asks once more before it sends an
   uninstall, and so does the car's screen.
+
+- **A place is sent as it is typed.** It is not hidden as a key is, so someone listening on the Wi-Fi could read where you are
+  going: use the phone's own hotspot if that matters. The car goes there, or keeps it, as if you had asked; it is not written to
+  the log. A short link (`maps.app.goo.gl/…`) has to be looked up at the maps service it belongs to: the car follows it
+  from one address of Google, Apple or Waze to the next, five at most, opens no other site and reads no page.
 
 What this does **not** protect against: someone on the same Wi-Fi who can change traffic rather than only read it (plain
 HTTP cannot prevent that), someone there who sends five wrong codes to make the page go away (show the code again), and an
@@ -175,6 +180,20 @@ A timer ("turn the defrost off in 20 seconds") makes the car do something when n
 - **It does not outlive the drive.** Timers are kept in memory only, for three hours at most and ten at a time. They are gone
   when the car is switched off, and one whose moment passed while the head unit slept is dropped, not done late.
 - **It can be seen and stopped.** The home screen shows each running timer with a cross, and the assistant lists and cancels them.
+
+## Routines
+
+A routine is a list of things the assistant can already do, under a name. Its steps go the way spoken commands go, with the same
+checks. On top of that:
+
+- **One that runs by itself when you get in moves nothing**: a window, the sunshade, the trunk or the screen can only be in a
+  routine you ask for, and never as a step that waits. This is checked when it is saved and again when it is run.
+- **It runs once for each time the car wakes**, when the driver's seat is taken and the driver's door is shut, both read twice in a
+  row, and not at all after half an hour. An outside temperature that cannot be read counts as "does not apply".
+- **It is off until you set it**, routine by routine; without one the car is not asked about the seat at all. *Vehicle control*
+  switched off stops it.
+- Routines are stored on the car only. Their names are given to the chosen voice service at the start of a conversation, so that
+  it knows them when you say them; their steps are not.
 
 ## Data
 

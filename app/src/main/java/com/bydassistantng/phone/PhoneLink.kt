@@ -4,7 +4,14 @@ import android.content.Context
 import com.bydassistantng.R
 import com.bydassistantng.apps.CarApps
 import com.bydassistantng.data.LiveService
+import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.data.SecureCredentials
+import com.bydassistantng.navigation.FavoritePlace
+import com.bydassistantng.navigation.FavoritePlaces
+import com.bydassistantng.navigation.NavigationTool
+import com.bydassistantng.navigation.SavePlaceResult
+import com.bydassistantng.navigation.SharedPlaces
+import com.bydassistantng.navigation.ShortLinks
 import com.bydassistantng.util.AppLanguage
 import com.bydassistantng.util.AppLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,6 +42,9 @@ private const val KEY_IDLE_MS = 10 * 60_000L
 private const val APK_IDLE_MS = 30 * 60_000L
 private const val AFTER_KEY_MS = 60_000L
 
+// Long enough to send another place, or the same one better.
+private const val PLACE_IDLE_MS = 10 * 60_000L
+
 // Long enough for the phone that sent the last wrong code to be told so before the page comes down.
 private const val AFTER_LOCK_MS = 300L
 
@@ -44,6 +54,7 @@ private const val AFTER_LOCK_MS = 300L
 private const val GEMINI_KEY_PORT = 8765
 private const val OPENROUTER_KEY_PORT = 8766
 private const val APK_PORT = 8767
+private const val PLACE_PORT = 8768
 
 // An app's icon on the phone's page: enough for a tile on a phone's screen, small enough to send by the dozen.
 private const val ICON_PX = 144
@@ -68,7 +79,7 @@ sealed interface PhoneLinkState {
      * typing is enough (a key also needs a pad that only the QR code can carry).
      */
     data class Active(
-        val forKey: Boolean,
+        val kind: PhoneLinkKind,
         val qr: String,
         val address: String?,
         val pairingCode: String?,
@@ -86,6 +97,9 @@ sealed interface PhoneStep {
     data class Installed(val label: String, val packageName: String) : PhoneStep
     data class HandedOver(val label: String) : PhoneStep
     data class InstallFailed(val message: String) : PhoneStep
+
+    /** A place arrived from the phone, and the car is going there or has kept it. */
+    data class PlaceTaken(val label: String, val saved: Boolean) : PhoneStep
 
     /** The phone had an app uninstalled. */
     data class Uninstalled(val label: String) : PhoneStep
@@ -105,6 +119,8 @@ class PhoneLink @Inject constructor(
     private val secureCredentials: SecureCredentials,
     private val installer: PhoneApkInstaller,
     private val carApps: CarApps,
+    private val preferences: PreferencesRepository,
+    private val shortLinks: ShortLinks,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow<PhoneLinkState>(PhoneLinkState.Off)
@@ -161,6 +177,72 @@ class PhoneLink @Inject constructor(
         }
         val port = if (openRouter) OPENROUTER_KEY_PORT else GEMINI_KEY_PORT
         start(PhoneLinkSession(PhoneLinkKind.KEY, page, events), port, MAX_KEY_BODY_BYTES, KEY_IDLE_MS)
+    }
+
+    /** Shows the page a place is sent from: a link out of a maps app, or an address. */
+    @Synchronized
+    fun startPlace() {
+        val page = PhonePages.placePage(
+            layout(),
+            PhonePages.PlaceText(
+                title = text(R.string.page_place_title),
+                intro = text(R.string.page_place_intro),
+                field = text(R.string.page_place_field),
+                name = text(R.string.page_place_name),
+                go = text(R.string.page_place_go),
+                save = text(R.string.page_place_save),
+                working = text(R.string.page_place_working),
+                going = text(R.string.page_place_going),
+                saved = text(R.string.page_place_saved),
+                empty = text(R.string.page_place_empty),
+                needName = text(R.string.page_place_need_name),
+                rescan = text(R.string.page_rescan),
+                failed = text(R.string.page_failed),
+                codeLabel = text(R.string.page_code_label),
+                codeContinue = text(R.string.page_code_continue),
+                wrongCode = text(R.string.page_code_wrong),
+            ),
+        )
+        val events = object : PhoneLinkSession.Events {
+            override fun onPhoneConnected() = phoneConnected()
+
+            override fun onLocked() = tooManyWrongCodes()
+
+            override fun onPlace(text: String, name: String, save: Boolean): PhoneStatus {
+                stopAfter(PLACE_IDLE_MS)
+                return takePlace(text, name, save)
+            }
+        }
+        start(PhoneLinkSession(PhoneLinkKind.PLACE, page, events), PLACE_PORT, PhoneLinkSession.MAX_PLACE_BYTES, PLACE_IDLE_MS)
+    }
+
+    /** Works out what was sent and goes there or keeps it. Where it is does not go into the log. */
+    private fun takePlace(sent: String, name: String, save: Boolean): PhoneStatus {
+        fun failed(why: Int, vararg args: Any) = PhoneStatus("failed", text(why, *args))
+        val place = when (val reading = SharedPlaces.read(sent)) {
+            is SharedPlaces.Reading.Place -> reading.place
+            is SharedPlaces.Reading.Short -> when (val outcome = shortLinks.resolve(reading)) {
+                is ShortLinks.Outcome.Found -> outcome.place
+                ShortLinks.Outcome.Offline -> return failed(R.string.page_place_offline)
+                ShortLinks.Outcome.NoPlace -> return failed(R.string.page_place_none)
+            }
+            SharedPlaces.Reading.None -> return failed(R.string.page_place_none)
+        }
+        AppLogger.log(TAG, "A place came from the phone (${if (FavoritePlaces.isCoordinates(place.destination)) "coordinates" else "an address"}, ${if (save) "to keep" else "to go to"})")
+        if (save) {
+            return when (runBlocking { preferences.saveFavoritePlace(FavoritePlace(name, place.destination)) }) {
+                is SavePlaceResult.Saved -> {
+                    step(PhoneStep.PlaceTaken(name, saved = true))
+                    PhoneStatus("saved")
+                }
+                SavePlaceResult.NameTaken -> failed(R.string.favorite_place_name_taken)
+                SavePlaceResult.Full -> failed(R.string.favorite_place_full, FavoritePlaces.MAX_PLACES)
+                SavePlaceResult.Empty -> failed(R.string.page_place_need_name)
+            }
+        }
+        if (!runBlocking { NavigationTool.goTo(context, place.destination) }) return failed(R.string.page_place_no_app)
+        step(PhoneStep.PlaceTaken(place.name.ifEmpty { place.destination }, saved = false))
+        return PhoneStatus("going")
     }
 
     /** Shows the page an APK is sent from. Each one is installed as it arrives, and another can follow. */
@@ -345,7 +427,7 @@ class PhoneLink @Inject constructor(
                 val typed = "http://${address.hostAddress}:${started.port}"
                 val forKey = session.kind == PhoneLinkKind.KEY
                 _state.value = PhoneLinkState.Active(
-                    forKey = forKey,
+                    kind = session.kind,
                     qr = "$typed/#${session.fragment}",
                     address = typed.takeUnless { forKey },
                     pairingCode = session.code.takeUnless { forKey },
