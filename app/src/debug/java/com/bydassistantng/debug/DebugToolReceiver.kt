@@ -14,6 +14,9 @@ import com.bydassistantng.media.PlaybackFollowUp
 import com.bydassistantng.passenger.PassengerScreenTool
 import com.bydassistantng.util.AppLogger
 import com.bydassistantng.gemini.VehicleFunctionDispatcher
+import com.bydassistantng.timer.AssistantTimers
+import com.bydassistantng.timer.RunningTimersTool
+import com.bydassistantng.timer.SetTimerTool
 import com.bydassistantng.vehicle.AirQualityTool
 import com.bydassistantng.vehicle.CarDriveModeSwitch
 import com.bydassistantng.vehicle.ReadCarTool
@@ -36,6 +39,7 @@ import kotlinx.serialization.json.jsonObject
 @InstallIn(SingletonComponent::class)
 internal interface VehicleReadEntryPoint {
     fun vehicleController(): ShellHelperVehicleController
+    fun timers(): AssistantTimers
 }
 
 /**
@@ -107,6 +111,13 @@ class DebugToolReceiver : BroadcastReceiver() {
                         runBlocking { ClusterScreenTool.handle(app, call, controller, true, options) { } }
                     }
                     VolumeTool.FUNCTION_NAME -> VolumeTool.read(app)
+                    // Timers go on after this has answered; what each then does is in the log under "Timers".
+                    SetTimerTool.FUNCTION_NAME -> {
+                        val timers = EntryPointAccessors.fromApplication(app, VehicleReadEntryPoint::class.java).timers()
+                        SetTimerTool.handle(app, call, timers, intent.getBooleanExtra("carlink", true))
+                    }
+                    RunningTimersTool.FUNCTION_NAME ->
+                        RunningTimersTool.handle(call, EntryPointAccessors.fromApplication(app, VehicleReadEntryPoint::class.java).timers())
                     SetDriveModeTool.FUNCTION_NAME -> {
                         // What the model's call does once the conversation has checked the setting and vehicle control (so: parked,
                         // someone in the car). The answer logged is the one the model would be given.

@@ -19,6 +19,7 @@ A short tour for contributors. For the vehicle side, see [byd-internals](byd-int
 | `apps/`, `media/`, `navigation/` | The non-vehicle tools: open an app, close an app you installed, media keys, navigation. Also `CarApps`: the apps of the Install APK page of the settings, with the uninstall and the passenger-screen switch |
 | `passenger/` | The passenger screen: the tool, the helper command that runs it as the shell user, and the parsing of what the system reports (apps, backlight, brightness) |
 | `cluster/` | Experimental: the tool, helper command, parsing and the availability check for putting an app on the instrument cluster |
+| `timer/` | Doing something after a delay: the running timers (`AssistantTimers`) and the two functions the model sets, lists and cancels them with (`SetTimerTool`, `RunningTimersTool`) |
 | `wake/` | The wake word: reading a typed phrase into sounds (`WakePhrase`), the engine that listens for them (`WakeWordEngine`, sherpa-onnx) and the thread that feeds it the microphone (`WakeWordListener`) |
 | `phone/` | The pairing with a phone: the page the car serves for typing an API key or sending an APK (`PhoneLink`, `PhoneLinkSession`, `PhonePages`), the few lines of HTTP under it (`LanHttpServer`), what keeps a key unreadable on the Wi-Fi (`OneTimePad`), the QR code (`QrCode`) and the install (`PhoneApkInstaller`) |
 | `ui/` | The screens: home, the first-time setup (`OnboardingScreen`: a list of steps beside the current one, with Back/Skip/Next; the microphone and the Gemini key are required, the rest can be skipped), settings, about (Jetpack Compose). `ui/theme` is the one palette for the whole app; the settings are a list of groups (`SettingsCategory`) with the chosen group's page beside it (`SettingsScreen`, with one pane per group in `SettingsPanes*`) and a search over all of them; `ui/settings/SettingsComponents` holds the card/row/switch/stepper/dialog pieces those pages are built from; `ui/TapSound` gives Compose taps the system tap sound |
@@ -131,6 +132,22 @@ best when it was spelled out.
   because the native code finds them by name. Native libraries are stored compressed in the APK for its sake.
 - An emulator on a PC runs ARM code by translating it, and the engine does not survive that. So the debug build also
   carries the x86_64 libraries, and `DebugWakeWordReceiver` runs a recording through the engine on such an emulator.
+
+## Timers
+
+"Turn the defrost on and turn it off in 20 seconds" is two calls by the model: `ac` now, and `set_timer` with the call to make
+later. The later call is checked when it is set (`SetTimerTool.read`), so that one that could only fail is refused while the
+user is there to hear it; what moves (windows, sunshade, trunk, screen) is refused always.
+
+- `AssistantTimers` belongs to the app and not to the conversation, which has usually ended by then. When a timer runs out it
+  goes through `VehicleFunctionDispatcher` like any other call, with the vehicle control switch read afresh. The helper's
+  connection is warmed up five seconds ahead, or the first command after a pause would be a second or two late.
+- It keeps time by the clock that goes on while the head unit sleeps, looking at it every five seconds, because a coroutine's
+  `delay` does not count sleep. More than thirty seconds late is too late: the timer is dropped and the banner says so.
+- The Live model sometimes makes one call many times over (see `VehicleRepeatGuard`); the same timer set again at once is the
+  one already running.
+- `WheelKeyService` shows what became of a timer on the banner, and `HomeScreen` counts down the ones that are running.
+- `DebugToolReceiver` runs both functions without a conversation: `--es tool set_timer --es args '{"in_seconds":20,…}'`.
 
 ## Talking over the assistant
 

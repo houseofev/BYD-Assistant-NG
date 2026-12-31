@@ -642,6 +642,13 @@
     <string name="name_dialog_title">بماذا يناديك المساعد؟</string>
     <string name="name_hint">الاسم الأول أو اللقب</string>
     <string name="home_tap_to_talk_named">مرحباً %1$s، اضغط للتحدث</string>
+    <string name="timer_name">مؤقّت</string>
+    <string name="timer_set">تم ضبط المؤقّت: %1$s</string>
+    <string name="timer_value_on">تشغيل</string>
+    <string name="timer_value_off">إيقاف</string>
+    <string name="timer_failed">انتهى المؤقّت، لكن هذا لم يُنفَّذ</string>
+    <string name="timer_missed">انتهى المؤقّت والشاشة نائمة: لم يُنفَّذ</string>
+    <string name="timer_cancel">إلغاء المؤقّت %1$s</string>
     <string name="phone_enter_on_phone">أدخله من هاتفك</string>
     <string name="phone_key_title">أدخل المفتاح من هاتفك</string>
     <string name="phone_key_steps">1. صِل الهاتف بنفس شبكة Wi-Fi التي تتصل بها السيارة (نقطة اتصال الهاتف تكفي).\n2. امسح الرمز بكاميرا الهاتف.\n3. اكتب المفتاح أو الصقه في الصفحة التي تُفتح.</string>

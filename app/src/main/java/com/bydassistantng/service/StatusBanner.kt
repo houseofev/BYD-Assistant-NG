@@ -40,6 +40,9 @@ enum class BannerMode(@StringRes val labelRes: Int, val accent: Int) {
 
     /** A live broadcast through the exterior speaker is on: what the microphone hears is going out of the car. */
     BROADCASTING(R.string.banner_live, Color.parseColor("#FF9F43")),
+
+    /** A timer the user asked for has run out. */
+    TIMER(R.string.timer_name, Color.parseColor("#7CF0C4")),
 }
 
 /**
@@ -107,6 +110,7 @@ class StatusBanner(private val context: Context) {
                     BannerMode.ERROR -> R.drawable.ic_banner_warning
                     BannerMode.THINKING, BannerMode.CONNECTING -> R.drawable.ic_banner_dots
                     BannerMode.LISTENING -> R.drawable.ic_banner_mic
+                    BannerMode.TIMER -> R.drawable.ic_banner_timer
                 },
             )
             imageTintList = ColorStateList.valueOf(mode.accent)

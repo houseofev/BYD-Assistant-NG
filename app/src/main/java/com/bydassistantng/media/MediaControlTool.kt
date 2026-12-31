@@ -30,6 +30,9 @@ object MediaControlTool {
         "stop" to KeyEvent.KEYCODE_MEDIA_STOP,
     )
 
+    /** What can be asked of the music that is playing. */
+    val actions: List<String> get() = keyCodes.keys.toList()
+
     val declaration = GeminiFunctionDeclaration(
         name = FUNCTION_NAME,
         description = "Control the music or media that is playing: play, pause, skip to the next track, go back " +

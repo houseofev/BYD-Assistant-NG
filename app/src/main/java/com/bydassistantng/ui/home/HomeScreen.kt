@@ -48,6 +48,7 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel:
     val vehicleControlEnabled by viewModel.vehicleControlEnabled.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
     val justUpdatedTo by viewModel.justUpdatedTo.collectAsState()
+    val timers by viewModel.timers.collectAsState()
 
     // Re-checked on every tap rather than remembered: an "only this time" mic grant can lapse
     // while this screen stays composed.
@@ -113,6 +114,12 @@ fun HomeScreen(onOpenSettings: () -> Unit, onOpenUpdates: () -> Unit, viewModel:
                 onView = onOpenUpdates,
                 onDismissUpdated = { viewModel.dismissJustUpdated() },
                 modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 24.dp),
+            )
+            RunningTimers(
+                timers = timers,
+                remainingMs = viewModel::remainingMs,
+                onCancel = viewModel::cancelTimer,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
             )
         }
     }

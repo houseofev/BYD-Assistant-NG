@@ -115,6 +115,11 @@ through the exterior speaker or change the drive mode.
   of the steering-wheel button does. The phrase is "Hi BYD" until you type another one, in Latin letters. The listening
   is done on the car, by a small open-source keyword spotter, and nothing is sent anywhere until the conversation starts
   ([SECURITY.md](SECURITY.md#the-wake-word)). It needs the steering-wheel button's service on.
+- **Timers**: ask for something to happen in a while, in the same breath if you like: "turn the defrost on and turn it off in
+  20 seconds", "pause the music in half an hour", "set a timer for 5 minutes". It runs by itself after the conversation has
+  ended, for up to three hours, while the car stays on. The home screen counts down each one, with a cross to stop it; or ask
+  how long is left, or to cancel it. Windows, the sunshade, the trunk and the screen are not moved on a timer, because
+  somebody could be in the way.
 - **Your name** (*Settings → Assistant*): tell the assistant what to call you. It says the name in its greeting and now
   and then in its answers, and the home screen greets you by it.
 

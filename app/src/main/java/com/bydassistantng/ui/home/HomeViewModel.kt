@@ -15,6 +15,8 @@ import com.bydassistantng.data.PreferencesRepository
 import com.bydassistantng.gemini.ConversationController
 import com.bydassistantng.gemini.LiveConversationController
 import com.bydassistantng.gemini.TurnStatus
+import com.bydassistantng.timer.AssistantTimer
+import com.bydassistantng.timer.AssistantTimers
 import com.bydassistantng.update.UpdateManager
 import com.bydassistantng.update.UpdateState
 import com.bydassistantng.util.AppLogger
@@ -58,6 +60,7 @@ class HomeViewModel @Inject constructor(
     private val preferencesRepository: PreferencesRepository,
     private val updateManager: UpdateManager,
     private val liveBroadcast: LiveBroadcast,
+    private val assistantTimers: AssistantTimers,
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Idle)
@@ -66,6 +69,15 @@ class HomeViewModel @Inject constructor(
     /** What the user asked to be called (Settings → Assistant); blank when they have not said. */
     val userName: StateFlow<String> = preferencesRepository.userName
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    /** The timers the user has asked the assistant for, the next one to run out first. */
+    val timers: StateFlow<List<AssistantTimer>> = assistantTimers.running
+
+    fun remainingMs(timer: AssistantTimer): Long = assistantTimers.remainingMs(timer)
+
+    fun cancelTimer(timer: AssistantTimer) {
+        assistantTimers.cancel(timer.id)
+    }
 
     val vehicleControlEnabled: StateFlow<Boolean> =
         preferencesRepository.vehicleControlEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CoreFeatures.VEHICLE_CONTROL_DEFAULT)

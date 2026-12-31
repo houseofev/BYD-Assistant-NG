@@ -642,6 +642,13 @@
     <string name="name_dialog_title">Jak asystent ma się do Ciebie zwracać?</string>
     <string name="name_hint">Imię lub przezwisko</string>
     <string name="home_tap_to_talk_named">Cześć %1$s, dotknij, aby mówić</string>
+    <string name="timer_name">Minutnik</string>
+    <string name="timer_set">Ustawiono minutnik: %1$s</string>
+    <string name="timer_value_on">wł.</string>
+    <string name="timer_value_off">wył.</string>
+    <string name="timer_failed">Czas minął, ale tego nie wykonano</string>
+    <string name="timer_missed">Czas minął, gdy ekran był uśpiony: nie wykonano</string>
+    <string name="timer_cancel">Anuluj minutnik %1$s</string>
     <string name="phone_enter_on_phone">Wpisz w telefonie</string>
     <string name="phone_key_title">Wpisz klucz w telefonie</string>
     <string name="phone_key_steps">1. Połącz telefon z tą samą siecią Wi-Fi co samochód (może to być hotspot telefonu).\n2. Zeskanuj kod aparatem telefonu.\n3. Wpisz lub wklej klucz na stronie, która się otworzy.</string>

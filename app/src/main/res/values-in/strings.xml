@@ -646,6 +646,13 @@
     <string name="name_dialog_title">Asisten memanggil Anda apa?</string>
     <string name="name_hint">Nama depan atau panggilan</string>
     <string name="home_tap_to_talk_named">Hai %1$s, ketuk untuk bicara</string>
+    <string name="timer_name">Pengatur waktu</string>
+    <string name="timer_set">Pengatur waktu disetel: %1$s</string>
+    <string name="timer_value_on">nyala</string>
+    <string name="timer_value_off">mati</string>
+    <string name="timer_failed">Waktu habis, tetapi ini tidak dilakukan</string>
+    <string name="timer_missed">Waktu habis saat layar tertidur: tidak dilakukan</string>
+    <string name="timer_cancel">Batalkan pengatur waktu %1$s</string>
     <string name="phone_enter_on_phone">Masukkan dari ponsel Anda</string>
     <string name="phone_key_title">Masukkan kunci dari ponsel Anda</string>
     <string name="phone_key_steps">1. Hubungkan ponsel ke Wi-Fi yang sama dengan mobil (hotspot ponsel juga bisa).\n2. Pindai kode dengan kamera ponsel.\n3. Ketik atau tempel kunci di halaman yang terbuka.</string>

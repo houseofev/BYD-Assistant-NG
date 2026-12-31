@@ -22,10 +22,15 @@ private const val SAMPLE_RATE = 44_100
 private const val BLOCKED_WAIT_MS = 2_500L
 private const val BLOCKED_POLL_MS = 50L
 
+// A timer rings this often, with this pause in between, and waits this long for a live broadcast to end.
+private const val TIMER_RINGS = 3
+private const val TIMER_PAUSE_MS = 500L
+private const val TIMER_WAIT_MS = 60_000L
+
 /** What the assistant is telling the user without words. Each has its own shape so they can be told
  * apart without looking: up = "go ahead", a quiet pair of ticks = "got it, working", down = "all
  * done", low = "that failed", a quick bright chirp = "the exterior speaker is live". */
-enum class Earcon { LISTENING, THINKING, DONE, ERROR, OFFLINE, LIVE }
+enum class Earcon { LISTENING, THINKING, DONE, ERROR, OFFLINE, LIVE, TIMER }
 
 /**
  * Short synthesized tones, played on the same audio path as the assistant's voice. Each play gets a
@@ -50,6 +55,8 @@ class Earcons @Inject constructor() {
             Earcon.OFFLINE to sequence(Note(392.0, 90, amplitude = 0.4), Note(0.0, 60), Note(392.0, 90, amplitude = 0.4), Note(0.0, 60), Note(261.63, 320, amplitude = 0.4)),
             // Higher and quicker than "listening", a hand's width of time: "you are live".
             Earcon.LIVE to sequence(Note(880.0, 60, amplitude = 0.75), Note(1318.51, 110, amplitude = 0.75)),
+            // Three even notes going up, played a few times over: "time is up".
+            Earcon.TIMER to sequence(Note(783.99, 140, amplitude = 0.75), Note(0.0, 40), Note(987.77, 140, amplitude = 0.75), Note(0.0, 40), Note(1174.66, 260, amplitude = 0.75)),
         )
     }
 
@@ -103,6 +110,26 @@ class Earcons @Inject constructor() {
             runCatching {
                 playPcm(tones.getValue(Earcon.LIVE), if (onNavigationStream) NaviAudio.attributes() else plainAttributes(), null)
             }.onFailure { AppLogger.logError(TAG, "Could not play the live tone", it) }
+        }
+    }
+
+    /**
+     * Rings for a timer that has run out. Always on the plain path: no conversation is going on as a rule, so its voice
+     * channel is not set up. That path is what a live broadcast sends out of the car, so the ringing waits for the end of one.
+     */
+    suspend fun playTimer() {
+        var waited = 0L
+        while (LiveBroadcastRoute.busy() && waited < TIMER_WAIT_MS) {
+            delay(BLOCKED_POLL_MS)
+            waited += BLOCKED_POLL_MS
+        }
+        if (LiveBroadcastRoute.busy()) {
+            AppLogger.log(TAG, "The timer did not ring: a live broadcast is still on")
+            return
+        }
+        repeat(TIMER_RINGS) {
+            playPcm(tones.getValue(Earcon.TIMER), plainAttributes(), null)
+            delay(TIMER_PAUSE_MS)
         }
     }
 

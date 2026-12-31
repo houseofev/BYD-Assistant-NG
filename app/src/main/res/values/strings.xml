@@ -645,6 +645,13 @@
     <string name="name_dialog_title">What should the assistant call you?</string>
     <string name="name_hint">First name or nickname</string>
     <string name="home_tap_to_talk_named">Hi %1$s, tap to talk</string>
+    <string name="timer_name">Timer</string>
+    <string name="timer_set">Timer set: %1$s</string>
+    <string name="timer_value_on">on</string>
+    <string name="timer_value_off">off</string>
+    <string name="timer_failed">The timer ran out, but this was not done</string>
+    <string name="timer_missed">The timer ran out while the screen was asleep: not done</string>
+    <string name="timer_cancel">Cancel the timer %1$s</string>
     <string name="phone_enter_on_phone">Enter it on your phone</string>
     <string name="phone_key_title">Enter the key on your phone</string>
     <string name="phone_key_steps">1. Connect the phone to the same Wi-Fi as the car (the phone\'s hotspot counts).\n2. Scan the code with the phone\'s camera.\n3. Type or paste the key on the page that opens.</string>

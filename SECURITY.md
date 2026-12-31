@@ -164,6 +164,18 @@ the assistant is idle and listens for your phrase. Here is exactly what that mea
   sherpa-onnx project's GitHub release and refuses it unless its SHA-256 is the one in `gradle/verification-metadata.xml`.
   Its model and pronouncing dictionary are in the app (`app/src/main/assets/wake`).
 
+## Timers
+
+A timer ("turn the defrost off in 20 seconds") makes the car do something when nobody is asking for it at that moment, so:
+
+- **It goes the way a spoken command goes**, through the same list of commands and the same checks, when the time is up. With
+  *Vehicle control* switched off in the meantime the car is not touched, and the banner says that it was not done.
+- **Nothing that moves is put on a timer**: not the windows, the sunshade, the trunk or the screen. Somebody could be in the
+  way, and nobody may be looking. Nor are the experimental features (drive mode, exterior speaker, instrument cluster).
+- **It does not outlive the drive.** Timers are kept in memory only, for three hours at most and ten at a time. They are gone
+  when the car is switched off, and one whose moment passed while the head unit slept is dropped, not done late.
+- **It can be seen and stopped.** The home screen shows each running timer with a cross, and the assistant lists and cancels them.
+
 ## Data
 
 - **Your name**, if you set one (*Settings → Assistant*), is kept on the car and is part of the instructions the assistant is

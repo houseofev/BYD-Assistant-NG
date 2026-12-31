@@ -27,6 +27,8 @@ import com.bydassistantng.greeting.GreetingHost
 import com.bydassistantng.ui.EXTRA_REQUEST_MIC_PERMISSION
 import com.bydassistantng.ui.MainActivity
 import com.bydassistantng.R
+import com.bydassistantng.timer.AssistantTimers
+import com.bydassistantng.timer.TimerEnd
 import com.bydassistantng.util.AdbHelper
 import com.bydassistantng.util.AppLanguage
 import com.bydassistantng.util.AppLogger
@@ -70,6 +72,7 @@ private const val KEEP_HELPER_READY_MS = 150_000L
 private const val BROADCAST_BANNER_MS = 65_000L
 private const val BROADCAST_BANNER_EXTRA_MS = 5_000L
 private const val NOTE_SHOWN_MS = 4_000L
+private const val TIMER_SHOWN_MS = 6_000L
 
 /**
  * Starts and stops a voice turn from the steering-wheel mic button, and hosts that turn.
@@ -96,6 +99,7 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
     @Inject lateinit var liveBroadcast: LiveBroadcast
     @Inject lateinit var carLink: ShellHelperVehicleController
     @Inject lateinit var wakeWordListener: WakeWordListener
+    @Inject lateinit var timers: AssistantTimers
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
@@ -132,6 +136,7 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
         scope.launch { preferencesRepository.exteriorSpeakerEnabled.collect { exteriorSettingOn = it } }
         scope.launch { preferencesRepository.vehicleControlEnabled.collect { vehicleControlOn = it } }
         scope.launch { liveBroadcast.events.collect { handleBroadcastEvent(it) } }
+        scope.launch { timers.ended.collect { onTimerEnded(it) } }
         // The wake phrase starts a conversation the way the button does. It lives here because this service is what is
         // running when the app is not on the screen, and because the button's own press has to be told from it.
         scope.launch {
@@ -413,6 +418,20 @@ class WheelKeyService : AccessibilityService(), GreetingHost {
      * that moment (listening, thinking or speaking). Decided from what is actually running rather than
      * a separately tracked flag, since a conversation can also end on its own (silence, "stop").
      */
+    /** A timer has run out: says so on the banner, unless the banner is a conversation's or a broadcast's just now. */
+    private fun onTimerEnded(end: TimerEnd) {
+        val failed = end.outcome == TimerEnd.Outcome.FAILED || end.outcome == TimerEnd.Outcome.MISSED
+        // Heard even when the banner is taken: something the driver counts on has not happened.
+        if (end.outcome == TimerEnd.Outcome.FAILED && !liveBroadcast.isActive) earcons.play(Earcon.ERROR)
+        if (busy) return
+        if (failed) {
+            val why = if (end.outcome == TimerEnd.Outcome.MISSED) R.string.timer_missed else R.string.timer_failed
+            banner.show(BannerMode.ERROR, detail = end.timer.label, labelOverride = text(why), shownMs = TIMER_SHOWN_MS)
+        } else {
+            banner.show(BannerMode.TIMER, detail = end.timer.label, shownMs = TIMER_SHOWN_MS)
+        }
+    }
+
     // What the wake word's listener asks of this service, and tells it. Called on the listener's thread.
     private val wakeWordHost = WakeWordListener.Host(busy = { wakeWordBusy }, onHeard = { handler.post { onWakeWord() } })
 

@@ -642,6 +642,13 @@
     <string name="name_dialog_title">Как ассистенту вас называть?</string>
     <string name="name_hint">Имя или прозвище</string>
     <string name="home_tap_to_talk_named">Привет, %1$s! Нажмите, чтобы говорить</string>
+    <string name="timer_name">Таймер</string>
+    <string name="timer_set">Таймер установлен: %1$s</string>
+    <string name="timer_value_on">вкл.</string>
+    <string name="timer_value_off">выкл.</string>
+    <string name="timer_failed">Время вышло, но это не выполнено</string>
+    <string name="timer_missed">Время вышло, пока экран спал: не выполнено</string>
+    <string name="timer_cancel">Отменить таймер %1$s</string>
     <string name="phone_enter_on_phone">Ввести с телефона</string>
     <string name="phone_key_title">Введите ключ с телефона</string>
     <string name="phone_key_steps">1. Подключите телефон к той же сети Wi-Fi, что и автомобиль (подойдёт точка доступа телефона).\n2. Отсканируйте код камерой телефона.\n3. Введите или вставьте ключ на открывшейся странице.</string>

@@ -46,6 +46,9 @@ import com.bydassistantng.data.SecureCredentials
 import com.bydassistantng.util.AppLanguage
 import com.bydassistantng.media.PlayMediaTool
 import com.bydassistantng.media.PlaybackFollowUp
+import com.bydassistantng.timer.AssistantTimers
+import com.bydassistantng.timer.RunningTimersTool
+import com.bydassistantng.timer.SetTimerTool
 import com.bydassistantng.util.AppLogger
 import com.bydassistantng.vehicle.DriveModeRepeatGuard
 import com.bydassistantng.vehicle.DriveModeControl
@@ -220,6 +223,7 @@ class LiveConversationController @Inject constructor(
     private val secureCredentials: SecureCredentials,
     private val preferencesRepository: PreferencesRepository,
     private val memory: MemoryRepository,
+    private val timers: AssistantTimers,
     // Present only in debug builds (see [DriveModeSwitch]).
     driveModes: Optional<DriveModeSwitch>,
     @ApplicationContext private val context: Context,
@@ -818,6 +822,7 @@ class LiveConversationController @Inject constructor(
             clusterScreen = clusterForSession.enabled,
             driveModeOptions = DriveModeControl.modesOf(DriveModeControl.route()),
             favoritePlaces = favoritePlacesForSession,
+            timers = true,
         )
         sessionInstruction = GeminiContent(
             parts = listOf(
@@ -834,6 +839,7 @@ class LiveConversationController @Inject constructor(
                         navigationAppPath = SettingsPaths.navigationApp(context),
                         favoritePlacesPath = SettingsPaths.favoritePlaces(context),
                         userName = userNameForSession,
+                        timers = true,
                     ),
                 ),
             ),
@@ -1036,6 +1042,7 @@ class LiveConversationController @Inject constructor(
                             if (isListening) {
                                 AppLogger.log(TAG, "User stopped speaking — ending the turn (${endpointer.summary()}, sent $chunksThisTurn audio chunks${levelGateNote()})")
                                 VehicleFunctionDispatcher.newUserTurn()
+                                timers.newUserTurn()
                                 stopListening()
                             }
                         }
@@ -1508,6 +1515,12 @@ class LiveConversationController @Inject constructor(
                         remember(call, report)
                     } else if (call.name == ForgetMemoryTool.FUNCTION_NAME) {
                         forgetMemory(call, report)
+                    } else if (call.name == SetTimerTool.FUNCTION_NAME) {
+                        var set: String? = null
+                        SetTimerTool.handle(context, call, timers, vehicleControlEnabledForSession) { set = it }
+                            .also { set?.let { label -> report(TurnStatus.DispatchingCommand(AppLanguage.string(context, R.string.timer_set, label))) } }
+                    } else if (call.name == RunningTimersTool.FUNCTION_NAME) {
+                        RunningTimersTool.handle(call, timers)
                     } else {
                         VehicleFunctionDispatcher.dispatch(call, vehicleControlEnabledForSession, vehicleController, context, cluster = clusterForSession) { displayName ->
                             report(TurnStatus.DispatchingCommand(displayName))

@@ -30,6 +30,8 @@ import com.bydassistantng.vehicle.DriveMode
 import com.bydassistantng.vehicle.SetDriveModeTool
 import com.bydassistantng.cluster.ClusterOptions
 import com.bydassistantng.cluster.ClusterScreenTool
+import com.bydassistantng.timer.RunningTimersTool
+import com.bydassistantng.timer.SetTimerTool
 import com.bydassistantng.vehicle.CommandAnswers
 import com.bydassistantng.vehicle.SunroofTool
 import com.bydassistantng.vehicle.CommandLookup
@@ -49,7 +51,7 @@ import kotlinx.serialization.json.put
 private const val TAG = "VehicleDispatch"
 
 /** The media action as the banner words it, in the app language (the model's own word if unknown). */
-private fun mediaActionText(context: Context, action: String): String = when (action) {
+internal fun mediaActionText(context: Context, action: String): String = when (action) {
     "play" -> AppLanguage.string(context, R.string.media_play)
     "pause" -> AppLanguage.string(context, R.string.media_pause)
     "next" -> AppLanguage.string(context, R.string.media_next)
@@ -69,7 +71,8 @@ private fun mediaActionText(context: Context, action: String): String = when (ac
  * modes the car's route can be asked for (all of them on the Leopard's, Eco, Normal and Sport on the classic one).
  * [clusterScreen] offers putting an app on the instrument cluster (experimental: a car that has it, with its
  * switch on). [favoritePlaces] are the names of the user's favorite places, which navigation can be asked for by name (their
- * addresses stay on the car); saving where the car is now as one is always offered. */
+ * addresses stay on the car); saving where the car is now as one is always offered. [timers] offers doing something after a
+ * delay, in a conversation. */
 fun assistantTools(
     vehicleControlEnabled: Boolean,
     conversation: Boolean = false,
@@ -81,6 +84,7 @@ fun assistantTools(
     clusterScreen: Boolean = false,
     driveModeOptions: List<DriveMode> = DriveMode.entries,
     favoritePlaces: List<String> = emptyList(),
+    timers: Boolean = false,
 ): List<GeminiTool> {
     val declarations = buildList {
         add(NavigationTool.declarationFor(favoritePlaces))
@@ -91,6 +95,11 @@ fun assistantTools(
         add(PlayMediaTool.declaration)
         add(VolumeTool.declaration)
         if (conversation) add(endConversationDeclaration)
+        if (conversation && timers) {
+            // What of the car can be put on a timer is what can be asked of it now, so it depends on the same switch.
+            add(SetTimerTool.declarationFor(carLink = vehicleControlEnabled))
+            add(RunningTimersTool.declaration)
+        }
         // Not operated, for safety: declared so that asking for it gets that answer (see SunroofTool).
         add(SunroofTool.declaration)
         // Only when the user has long-term memory switched on, in a conversation.
@@ -333,6 +342,7 @@ fun voiceAssistantSystemPrompt(
     navigationAppPath: String? = null,
     favoritePlacesPath: String? = null,
     userName: String = "",
+    timers: Boolean = false,
 ): String {
     // A fixed language is a firm rule and is said twice (here and again at the very end): a model that listens in many
     // languages, and was told only once, tends to answer in whichever it heard, which an unclear word can make the wrong one.
@@ -442,6 +452,14 @@ fun voiceAssistantSystemPrompt(
         "of describing the action in words. If no matching function is available, say plainly that you cannot do " +
         "that rather than pretending to have done it, and do not say that the system or the car does not allow it." +
         "$nameInstruction$searchInstruction$memoryInstruction$musicInstruction$switchedOffInstruction" +
+        (
+            if (conversation && timers) {
+                " You can do things after a delay: when part of what the user asks is for later (\"… and turn it off in 20 seconds\"), " +
+                    "do the rest now and call ${SetTimerTool.FUNCTION_NAME} for that part."
+            } else {
+                ""
+            }
+            ) +
         (
             if (conversation) {
                 " This is an ongoing conversation: after you answer, the user may keep talking, so answer " +
